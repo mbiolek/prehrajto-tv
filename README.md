@@ -36,6 +36,12 @@ přes [TizenBrew](https://github.com/reisxd/TizenBrew). S provozovatelem Přehra
 | ▼ | nabídka: od začátku, kvalita, titulky |
 | Zpět | konec filmu, pozice se uloží |
 
+## Záznam činnosti
+
+Aplikace si v televizi ukládá, co se dělo: spuštění, přehrávání, skoky ve filmu, čekání na data, reklamy a chyby.
+Otevřete ho v telefonu nebo počítači ve stejné síti na `http://IP-TELEVIZE:8199/log`. Vidí ho každý v domácí síti,
+proto v něm nejsou názvy filmů, hledaná slova ani údaje o účtu. Drží se posledních zhruba 200 tisíc znaků.
+
 ## Instalace
 
 1. Počítač a televize musí být ve stejné síti.

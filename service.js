@@ -8,9 +8,12 @@
 
   var http = require('http');
   var os = require('os');
+  var fs = require('fs');
 
   var PORT = 8199;
   var MAX_LENGTH = 200;
+  var LOG_FILE = '/home/owner/share/prehrajto-tv.log';
+  var LOG_SIZE = 200000; // znaků, starší záznamy se mažou
   var lastPoll = 0;
   var pending = '';
 
@@ -21,7 +24,7 @@
     'button{background:#c62828;color:#fff;font-weight:600}#s{min-height:28px}</style></head><body>' +
     '<h1>Hledat na televizi</h1><p>Klepněte do pole, na klávesnici telefonu zvolte mikrofon a řekněte název filmu.</p>' +
     '<form id="f"><input id="q" maxlength="200" autocomplete="off" aria-label="Název filmu" placeholder="Název filmu" autofocus>' +
-    '<button>Hledat na televizi</button></form><p id="s" role="status"></p><script>' +
+    '<button>Hledat na televizi</button></form><p id="s" role="status"></p><p><a href="/log" style="color:#c4c8cf">Záznam činnosti</a></p><script>' +
     'var f=document.getElementById("f"),q=document.getElementById("q"),s=document.getElementById("s");' +
     'f.onsubmit=function(e){e.preventDefault();if(!q.value.trim())return;s.textContent="Odesílám…";' +
     'var x=new XMLHttpRequest();x.open("POST","/say");x.onload=function(){' +
@@ -30,6 +33,31 @@
     'else s.textContent="Odeslání se nepovedlo, zkuste to znovu."};' +
     'x.onerror=function(){s.textContent="Televize neodpovídá. Je zapnutá a ve stejné síti?"};x.send(q.value)}' +
     '</script></body></html>';
+
+  // Záznam se drží v paměti a ukládá do souboru, aby přežil vypnutí televize.
+  var log = '', logError = '';
+  try { log = fs.readFileSync(LOG_FILE, 'utf8'); } catch (e) { /* první spuštění */ }
+
+  function addLog(text) {
+    log += text + '\n';
+    var fits = log.length <= LOG_SIZE;
+    if (!fits) log = log.slice(log.indexOf('\n', log.length - LOG_SIZE / 2) + 1);
+    var done = function (e) { logError = e ? e.message : ''; };
+    if (fits) fs.appendFile(LOG_FILE, text + '\n', done); else fs.writeFile(LOG_FILE, log, done);
+  }
+
+  function fromSite(origin) {
+    return /^https:\/\/([a-z0-9-]+\.)?(prehrajto\.cz|prehraj\.to)$/.test(origin || '');
+  }
+
+  function readBody(req, limit, done) {
+    var chunks = [], size = 0;
+    req.on('data', function (chunk) {
+      size += chunk.length;
+      if (size > limit) req.destroy(); else chunks.push(chunk);
+    });
+    req.on('end', function () { done(Buffer.concat(chunks).toString('utf8')); });
+  }
 
   function addresses() {
     var result = [], all = os.networkInterfaces();
@@ -56,9 +84,7 @@
     // Čtení nadiktovaného textu: jen aplikace v televizi.
     if (req.url === '/tv' && req.method === 'GET') {
       if (!isLocal(req)) return reply(res, 403, 'text/plain', '');
-      if (origin && /^https:\/\/([a-z0-9-]+\.)?(prehrajto\.cz|prehraj\.to)$/.test(origin)) {
-        res.setHeader('Access-Control-Allow-Origin', origin);
-      }
+      if (fromSite(origin)) res.setHeader('Access-Control-Allow-Origin', origin);
       // Text poslaný před otevřením okna už neplatí.
       if (Date.now() - lastPoll > 5000) pending = '';
       lastPoll = Date.now();
@@ -71,16 +97,27 @@
       // Cizí weby otevřené v telefonu sem nesmějí nic posílat.
       if (origin !== 'http://' + req.headers.host) return reply(res, 403, 'text/plain', '');
       if (Date.now() - lastPoll > 5000) return reply(res, 409, 'text/plain', '');
-      var chunks = [], size = 0;
-      req.on('data', function (chunk) {
-        size += chunk.length;
-        if (size > MAX_LENGTH * 4) req.destroy(); else chunks.push(chunk);
-      });
-      req.on('end', function () {
-        pending = Buffer.concat(chunks).toString('utf8').replace(/\s+/g, ' ').trim().slice(0, MAX_LENGTH);
+      readBody(req, MAX_LENGTH * 4, function (text) {
+        pending = text.replace(/\s+/g, ' ').trim().slice(0, MAX_LENGTH);
         reply(res, 200, 'text/plain', 'ok');
       });
       return;
+    }
+
+    // Zapisuje jen aplikace v televizi, číst jde i z telefonu a počítače.
+    if (req.url === '/log' && req.method === 'POST') {
+      if (!isLocal(req) || !fromSite(origin)) return reply(res, 403, 'text/plain', '');
+      readBody(req, 60000, function (text) {
+        addLog(text.replace(/[^\S\n]+/g, ' ').trim());
+        res.setHeader('Access-Control-Allow-Origin', origin);
+        reply(res, 200, 'text/plain', 'ok');
+      });
+      return;
+    }
+    if (req.url === '/log' && req.method === 'GET') {
+      return reply(res, 200, 'text/plain', 'Záznam činnosti Přehraj.to TV, nejnovější nahoře' +
+        (logError ? '\n(Soubor nejde uložit, záznam zmizí po vypnutí: ' + logError + ')' : '') +
+        '\n\n' + (log.trim().split('\n').reverse().join('\n') || 'Zatím prázdný.'));
     }
 
     if (req.url === '/' && req.method === 'GET') return reply(res, 200, 'text/html', PAGE);
@@ -88,5 +125,7 @@
   });
 
   server.on('error', function (e) { console.log('prehrajto-tv: ' + e.message); });
-  server.listen(PORT, '0.0.0.0');
+  server.listen(PORT, '0.0.0.0', function () {
+    addLog('--- služba spuštěna, Node ' + process.version + ' ---');
+  });
 })();
