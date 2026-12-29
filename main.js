@@ -130,6 +130,7 @@
 
   var FOCUSABLE = 'a[href],button,input:not([type=hidden]),select,textarea,[role=button]';
   var current = null;
+  var leftAt = null; // film, od kterého se odskočilo k hledání
   var mode = null; // 'app' | 'player' | 'web'
 
   function openDialog() {
@@ -166,6 +167,12 @@
 
   function move(key) {
     if (!ensureFocus()) return;
+    // Šipka dolů z horní lišty vrací k filmu, od kterého jsme odskočili tlačítkem Zpět.
+    if (key === KEY.DOWN && leftAt && current.closest('#ptv-head')) {
+      var target = leftAt;
+      leftAt = null;
+      if (document.contains(target)) { setFocus(target); return; }
+    }
     var a = current.getBoundingClientRect();
     var horizontal = key === KEY.LEFT || key === KEY.RIGHT;
     var sign = key === KEY.RIGHT || key === KEY.DOWN ? 1 : -1;
@@ -182,6 +189,8 @@
         : Math.max(0, b.left - a.right, a.left - b.right);
       // Vlevo a vpravo zůstáváme ve stejném řádku.
       if (horizontal && gap > 0) return;
+      // Pod horní lištou mohou být odrolované filmy, do stran na ně nepřeskakujeme.
+      if (horizontal && !node.closest('#ptv-head') !== !current.closest('#ptv-head')) return;
       var side = horizontal
         ? Math.abs(b.top + b.height / 2 - a.top - a.height / 2)
         : Math.abs(b.left + b.width / 2 - a.left - a.width / 2);
@@ -414,6 +423,12 @@
   }
 
   function appBack() {
+    // Ze seznamu filmů vede Zpět nejdřív rovnou k hledání, teprve z lišty dál.
+    if (current && current.closest('#ptv-body')) {
+      leftAt = current;
+      setFocus($('#ptv-q'));
+      return;
+    }
     if (location.pathname !== '/') { location.href = '/'; return; }
     try {
       window.tizen.application.getCurrentApplication().exit();

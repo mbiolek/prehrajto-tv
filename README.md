@@ -20,6 +20,12 @@ přes [TizenBrew](https://github.com/reisxd/TizenBrew). S provozovatelem Přehra
 - **Hlasem:** televize ukáže adresu (třeba `192.168.1.20:8199`). V telefonu na stejné Wi-Fi ji otevřete
   a název nadiktujete mikrofonem na klávesnici. Text se přijímá, jen když je okno na televizi otevřené.
 
+## Ovládání seznamů
+
+- Šipky přecházejí mezi filmy, **OK** film pustí.
+- **Zpět** kdekoliv v seznamu skočí rovnou na pole hledání, šipka dolů pak vrátí na stejný film.
+- **Zpět** na horní liště vede na úvodní obrazovku, z úvodní obrazovky aplikaci ukončí.
+
 ## Ovládání filmu
 
 | Tlačítko | Co dělá |
