@@ -16,22 +16,32 @@
   var LOG_SIZE = 200000; // znaků, starší záznamy se mažou
   var lastPoll = 0;
   var pending = '';
+  var pendingKey = '';
 
   var PAGE = '<!DOCTYPE html><html lang="cs"><head><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width,initial-scale=1"><title>Hledat na televizi</title><style>' +
     'body{font:18px/1.45 system-ui,sans-serif;background:#14161a;color:#f2f2f2;margin:0;padding:24px;max-width:560px}' +
     'h1{font-size:24px;margin:0 0 8px}p{color:#c4c8cf}input,button{box-sizing:border-box;width:100%;font:inherit;font-size:20px;padding:14px;border:0;border-radius:8px;margin-top:12px}' +
-    'button{background:#c62828;color:#fff;font-weight:600}#s{min-height:28px}</style></head><body>' +
+    'button{background:#ffb52e;color:#111;font-weight:600}#s{min-height:28px}</style></head><body>' +
     '<h1>Hledat na televizi</h1><p>Klepněte do pole, na klávesnici telefonu zvolte mikrofon a řekněte název filmu.</p>' +
     '<form id="f"><input id="q" maxlength="200" autocomplete="off" aria-label="Název filmu" placeholder="Název filmu" autofocus>' +
-    '<button>Hledat na televizi</button></form><p id="s" role="status"></p><p><a href="/log" style="color:#c4c8cf">Záznam činnosti</a></p><script>' +
+    '<button>Hledat na televizi</button></form><p id="s" role="status"></p>' +
+    '<details style="margin:28px 0"><summary>Připojit plakáty a hodnocení (TMDB)</summary>' +
+    '<p>1. Na <a href="https://www.themoviedb.org/signup" style="color:#ffb52e">themoviedb.org</a> si založte bezplatný účet.<br>' +
+    '2. V nastavení účtu otevřete <a href="https://www.themoviedb.org/settings/api" style="color:#ffb52e">API</a> a požádejte o klíč pro osobní použití.<br>' +
+    '3. Na televizi zvolte <b>Připojit plakáty</b>, klíč zkopírujte sem a odešlete.</p>' +
+    '<form id="g"><input id="k" maxlength="400" autocomplete="off" aria-label="Klíč TMDB" placeholder="Klíč TMDB"><button>Poslat klíč do televize</button></form></details>' +
+    '<p><a href="/log" style="color:#c4c8cf">Záznam činnosti</a></p><script>' +
     'var f=document.getElementById("f"),q=document.getElementById("q"),s=document.getElementById("s");' +
-    'f.onsubmit=function(e){e.preventDefault();if(!q.value.trim())return;s.textContent="Odesílám…";' +
-    'var x=new XMLHttpRequest();x.open("POST","/say");x.onload=function(){' +
-    'if(x.status===200){s.textContent="Odesláno, televize hledá.";q.value=""}' +
-    'else if(x.status===409)s.textContent="Na televizi nejdřív zvolte tlačítko Hlasem.";' +
+    'function send(i,url,ok,wait){if(!i.value.trim())return;s.textContent="Odesílám…";' +
+    'var x=new XMLHttpRequest();x.open("POST",url);x.onload=function(){' +
+    'if(x.status===200){s.textContent=ok;i.value=""}' +
+    'else if(x.status===409)s.textContent=wait;' +
+    'else if(x.status===400)s.textContent="Tohle nevypadá jako klíč. Zkopírujte ho prosím celý.";' +
     'else s.textContent="Odeslání se nepovedlo, zkuste to znovu."};' +
-    'x.onerror=function(){s.textContent="Televize neodpovídá. Je zapnutá a ve stejné síti?"};x.send(q.value)}' +
+    'x.onerror=function(){s.textContent="Televize neodpovídá. Je zapnutá a ve stejné síti?"};x.send(i.value)}' +
+    'f.onsubmit=function(e){e.preventDefault();send(q,"/say","Odesláno, televize hledá.","Na televizi nejdřív zvolte tlačítko Hlasem.")};' +
+    'document.getElementById("g").onsubmit=function(e){e.preventDefault();send(document.getElementById("k"),"/key","Odesláno, výsledek uvidíte na televizi.","Na televizi nejdřív zvolte tlačítko Připojit plakáty.")};' +
     '</script></body></html>';
 
   // Záznam se drží v paměti a ukládá do souboru, aby přežil vypnutí televize.
@@ -86,18 +96,24 @@
       if (!isLocal(req)) return reply(res, 403, 'text/plain', '');
       if (fromSite(origin)) res.setHeader('Access-Control-Allow-Origin', origin);
       // Text poslaný před otevřením okna už neplatí.
-      if (Date.now() - lastPoll > 5000) pending = '';
+      if (Date.now() - lastPoll > 5000) pending = pendingKey = '';
       lastPoll = Date.now();
-      reply(res, 200, 'application/json', JSON.stringify({ text: pending, addresses: addresses() }));
-      pending = '';
+      reply(res, 200, 'application/json', JSON.stringify({ text: pending, key: pendingKey, addresses: addresses() }));
+      pending = pendingKey = '';
       return;
     }
 
-    if (req.url === '/say' && req.method === 'POST') {
+    if ((req.url === '/say' || req.url === '/key') && req.method === 'POST') {
       // Cizí weby otevřené v telefonu sem nesmějí nic posílat.
       if (origin !== 'http://' + req.headers.host) return reply(res, 403, 'text/plain', '');
       if (Date.now() - lastPoll > 5000) return reply(res, 409, 'text/plain', '');
       readBody(req, MAX_LENGTH * 4, function (text) {
+        if (req.url === '/key') {
+          // Klíč se jen předá aplikaci, služba ho nikam neukládá ani nezapisuje.
+          if (!/^[\w.-]{20,400}$/.test(text.trim())) return reply(res, 400, 'text/plain', '');
+          pendingKey = text.trim();
+          return reply(res, 200, 'text/plain', 'ok');
+        }
         pending = text.replace(/\s+/g, ' ').trim().slice(0, MAX_LENGTH);
         reply(res, 200, 'text/plain', 'ok');
       });

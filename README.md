@@ -20,6 +20,20 @@ přes [TizenBrew](https://github.com/reisxd/TizenBrew). S provozovatelem Přehra
 - **Hlasem:** televize ukáže adresu (třeba `192.168.1.20:8199`). V telefonu na stejné Wi-Fi ji otevřete
   a název nadiktujete mikrofonem na klávesnici. Text se přijímá, jen když je okno na televizi otevřené.
 
+## Hledání a stránka filmu
+
+- Stejný film nahraný mnohokrát se ve výsledcích spojí do jednoho. Pozná se podle názvu souboru, roku a délky,
+  takže se to občas splete. Všechny soubory ukáže tlačítko **Všechny nalezené soubory**.
+- **Kvalita** se odhaduje z názvu souboru. Přehrávač vybere nejvyšší rozlišení, které web pro soubor nabízí,
+  a skutečné rozlišení ukáže vedle názvu filmu.
+- **Obraz:** celý film s pruhy, vyplnění obrazovky (ořízne okraje), nebo ještě větší přiblížení pro filmy,
+  které mají pruhy přímo ve videu. Jde přepnout i během filmu v nabídce (▼).
+- **Popis** je z české Wikipedie. Plakáty, hodnocení, herce a tipy na úvodní stránce přidá databáze
+  [TMDB](https://www.themoviedb.org) po vložení vlastního bezplatného klíče (**Připojit plakáty**).
+  Klíč zůstává jen v úložišti prohlížeče televize.
+
+Aplikace používá TMDB API, ale TMDB ji neschválila ani nepodporuje.
+
 ## Ovládání seznamů
 
 - Šipky přecházejí mezi filmy, **OK** film pustí.
@@ -33,7 +47,7 @@ přes [TizenBrew](https://github.com/reisxd/TizenBrew). S provozovatelem Přehra
 | ◀ ▶ | posun o 10 s, při držení stále rychleji |
 | 0–9 | skok na 0–90 % filmu |
 | OK | pauza / přehrát |
-| ▼ | nabídka: od začátku, kvalita, titulky |
+| ▼ | nabídka: od začátku, kvalita, obraz, titulky |
 | Zpět | konec filmu, pozice se uloží |
 
 ## Záznam činnosti
