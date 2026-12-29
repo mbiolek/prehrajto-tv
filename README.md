@@ -37,5 +37,7 @@ přes [TizenBrew](https://github.com/reisxd/TizenBrew). S provozovatelem Přehra
    vyplňte IP adresu počítače a televizi restartujte.
 3. Na počítači spusťte [TizenBrew Installer](https://github.com/reisxd/TizenBrewInstaller/releases/latest)
    a zvolte **Install TizenBrew**.
-4. V TizenBrew na televizi stiskněte zelené tlačítko (správce modulů), zvolte **Přidat GitHub modul**
+4. Na televizi znovu otevřete nastavení z kroku 2, IP adresu změňte na `127.0.0.1` a televizi restartujte.
+   Bez toho TizenBrew moduly nespustí.
+5. V TizenBrew na televizi stiskněte zelené tlačítko (správce modulů), zvolte **Přidat GitHub modul**
    a zadejte `mbiolek/prehrajto-tv`.
