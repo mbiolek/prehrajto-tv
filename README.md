@@ -26,7 +26,8 @@ přes [TizenBrew](https://github.com/reisxd/TizenBrew). S provozovatelem Přehra
   takže se to občas splete. Všechny soubory ukáže tlačítko **Všechny nalezené soubory**.
 - **Kvalita** se odhaduje z názvu souboru. Přehrávač vybere nejvyšší rozlišení, které web pro soubor nabízí,
   a skutečné rozlišení ukáže vedle názvu filmu.
-- **Obraz:** celý film s pruhy, vyplnění obrazovky (ořízne okraje), nebo ještě větší přiblížení pro filmy,
+- **Právě sledované** ukazují každý titul jednou. Série a seriály jsou pod jednou kartou, po otevření se vybere díl.
+- **Obraz:** vyplnění obrazovky (výchozí, ořízne okraje), celý film s pruhy, nebo ještě větší přiblížení pro filmy,
   které mají pruhy přímo ve videu. Jde přepnout i během filmu v nabídce (▼).
 - **Popis** je z české Wikipedie. Plakáty, hodnocení, herce a tipy na úvodní stránce přidá databáze
   [TMDB](https://www.themoviedb.org) po vložení vlastního bezplatného klíče (**Připojit plakáty**).
