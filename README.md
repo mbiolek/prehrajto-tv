@@ -1,0 +1,41 @@
+# Přehraj.to TV (neoficiální)
+
+Ovládání webu Přehraj.to dálkovým ovladačem na televizích Samsung (Tizen 3.0 a novější)
+přes [TizenBrew](https://github.com/reisxd/TizenBrew). S provozovatelem Přehraj.to nemá nic společného.
+
+## Návrh
+
+- **Proč:** web v prohlížeči televize přehrává, ale film v něm nejde posouvat a špatně se v něm hledá.
+- **Jak:** TizenBrew otevře běžný web a vloží do něj `main.js`, který přidá TV obrazovky a ovládání.
+- **Přihlášení:** používá se přímo formulář webu. Aplikace heslo nečte ani neukládá.
+- **Co nedělá:** neobchází reklamy, předplatné ani limity webu.
+- **Zvažované jiné cesty:** přehrávač s Google TV a oficiální aplikací (nutný nákup),
+  převod androidové aplikace (na Tizenu nejde spustit).
+- **Data v televizi:** rozkoukané filmy a poslední hledání zůstávají jen v úložišti prohlížeče.
+
+## Úvodní obrazovka
+
+- **Pokračovat ve sledování:** filmy rozkoukané na této televizi.
+- **Právě sledované uživateli** a **Historie přehrávání:** načítají se z webu, jen po přihlášení.
+- **Hlasem:** televize ukáže adresu (třeba `192.168.1.20:8199`). V telefonu na stejné Wi-Fi ji otevřete
+  a název nadiktujete mikrofonem na klávesnici. Text se přijímá, jen když je okno na televizi otevřené.
+
+## Ovládání filmu
+
+| Tlačítko | Co dělá |
+|---|---|
+| ◀ ▶ | posun o 10 s, při držení stále rychleji |
+| 0–9 | skok na 0–90 % filmu |
+| OK | pauza / přehrát |
+| ▼ | nabídka: od začátku, kvalita, titulky |
+| Zpět | konec filmu, pozice se uloží |
+
+## Instalace
+
+1. Počítač a televize musí být ve stejné síti.
+2. Na televizi otevřete **Apps**, zadejte na ovladači **12345**, zapněte **Developer mode**,
+   vyplňte IP adresu počítače a televizi restartujte.
+3. Na počítači spusťte [TizenBrew Installer](https://github.com/reisxd/TizenBrewInstaller/releases/latest)
+   a zvolte **Install TizenBrew**.
+4. V TizenBrew na televizi stiskněte zelené tlačítko (správce modulů), zvolte **Přidat GitHub modul**
+   a zadejte `mbiolek/prehrajto-tv`.

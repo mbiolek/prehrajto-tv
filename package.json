@@ -1,0 +1,29 @@
+{
+  "name": "prehrajto-tv",
+  "version": "0.2.0",
+  "description": "Neoficiální ovládání webu Přehraj.to dálkovým ovladačem na televizích Samsung.",
+  "packageType": "mods",
+  "appName": "Přehraj.to TV (neoficiální)",
+  "websiteURL": "https://prehrajto.cz/",
+  "main": "main.js",
+  "serviceFile": "service.js",
+  "keys": [
+    "MediaPlay",
+    "MediaPause",
+    "MediaPlayPause",
+    "MediaStop",
+    "MediaRewind",
+    "MediaFastForward",
+    "0",
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9"
+  ],
+  "license": "MIT"
+}
