@@ -6,7 +6,7 @@ přes [TizenBrew](https://github.com/reisxd/TizenBrew). S provozovatelem Přehra
 ## Návrh
 
 - **Proč:** web v prohlížeči televize přehrává, ale film v něm nejde posouvat a špatně se v něm hledá.
-- **Jak:** TizenBrew otevře běžný web a vloží do něj `main.js`, který přidá TV obrazovky a ovládání.
+- **Jak:** TizenBrew otevře běžný web a vloží do něj `main.js`. Ten stáhne poslední verzi aplikace `app.js`, která přidá TV obrazovky a ovládání.
 - **Přihlášení:** používá se přímo formulář webu. Aplikace heslo nečte ani neukládá.
 - **Co nedělá:** neobchází reklamy, předplatné ani limity webu.
 - **Zvažované jiné cesty:** přehrávač s Google TV a oficiální aplikací (nutný nákup),
@@ -66,4 +66,5 @@ proto v něm nejsou názvy filmů, hledaná slova ani údaje o účtu. Drží se
 4. Na televizi znovu otevřete nastavení z kroku 2, IP adresu změňte na `127.0.0.1` a televizi restartujte.
    Bez toho TizenBrew moduly nespustí.
 5. V TizenBrew na televizi stiskněte zelené tlačítko (správce modulů), zvolte **Přidat GitHub modul**
-   a zadejte `mbiolek/prehrajto-tv`.
+   a zadejte `mbiolek/prehrajto-tv@0.4.1`.
+   Číslo je důležité, bez něj může televize dostat zastaralou kopii. Novější verze aplikace si pak stahuje sama.
