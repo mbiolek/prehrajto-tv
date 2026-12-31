@@ -30,8 +30,9 @@ přes [TizenBrew](https://github.com/reisxd/TizenBrew). S provozovatelem Přehra
 - **Obraz:** vyplnění obrazovky (výchozí, ořízne okraje), celý film s pruhy, nebo ještě větší přiblížení pro filmy,
   které mají pruhy přímo ve videu. Jde přepnout i během filmu v nabídce (▼).
 - **Popis** je z české Wikipedie, plakát z anglické. Hodnocení, herce, lepší plakáty a tipy na úvodní stránce přidá databáze
-  [TMDB](https://www.themoviedb.org) po vložení vlastního bezplatného klíče (**Připojit plakáty**).
-  Klíč zůstává jen v úložišti prohlížeče televize.
+  [TMDB](https://www.themoviedb.org) přes prostředníka na Cloudflare, který má klíč
+  a dostává názvy filmů, na které se aplikace ptá. Neukládá je. Když neodpovídá, jde vložit vlastní klíč (**Připojit plakáty**),
+  ten zůstává jen v úložišti prohlížeče televize.
 
 Aplikace používá TMDB API, ale TMDB ji neschválila ani nepodporuje.
 

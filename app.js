@@ -54,8 +54,9 @@
   var INFO_KEY = 'ptv-info3';
   var FIT_KEY = 'ptv-fit';
   var TMDB_KEY = 'ptv-tmdb';
+  var POSTERS = 'https://prehrajto-plakaty.martin-biolek-cz.workers.dev'; // adresa prostředníka, který má klíč k databázi TMDB (složka prehrajto-plakaty)
   var LOG_KEY = 'ptv-log';
-  var VERSION = '0.6.0'; // stejná jako v package.json
+  var VERSION = '0.6.1'; // stejná jako v package.json
   var VOICE_URL = 'http://127.0.0.1:8199/tv';
   var LOG_URL = 'http://127.0.0.1:8199/log';
   // Stránky webu, které umíme ukázat jako TV mřížku.
@@ -620,6 +621,16 @@
 
   function tmdbKey() { return load(TMDB_KEY)[0] || ''; }
 
+  // Plakáty dodává prostředník společný pro všechna zařízení. Když nejde, použije se klíč uložený v zařízení.
+  var postersDown = false;
+  function hasTmdb() { return !!(POSTERS && !postersDown || tmdbKey()); }
+
+  function askPosters(url) {
+    return Promise.race([getJson(url), new Promise(function (done, fail) {
+      setTimeout(function () { fail(new Error('neodpovídá')); }, 8000);
+    })]);
+  }
+
   function getJson(url, headers) {
     return fetch(url, headers ? { headers: headers } : {}).then(function (r) {
       if (!r.ok) throw new Error(r.status);
@@ -629,9 +640,18 @@
 
   // Databáze TMDB: https://developer.themoviedb.org. Klíč je buď krátký (v3), nebo dlouhý (v4).
   function tmdb(path, params, key) {
+    var query = Object.keys(params || {}).filter(function (k) { return params[k]; }).map(function (k) { return k + '=' + encodeURIComponent(params[k]); });
+    if (!key && POSTERS && !postersDown) {
+      return askPosters(POSTERS + '/3/' + path + '?' + query.join('&')).catch(function (e) {
+        if (e.message === '404') throw e; // film v databázi není, prostředník je v pořádku
+        if (!postersDown) note('CHYBA prostředníka plakátů: ' + e.message);
+        postersDown = true;
+        if (!tmdbKey()) throw e;
+        return tmdb(path, params);
+      });
+    }
     key = key || tmdbKey();
     var long = key.length > 40;
-    var query = Object.keys(params || {}).filter(function (k) { return params[k]; }).map(function (k) { return k + '=' + encodeURIComponent(params[k]); });
     query.push('language=cs-CZ');
     if (!long) query.push('api_key=' + encodeURIComponent(key));
     return getJson('https://api.themoviedb.org/3/' + path + '?' + query.join('&'), long ? { Authorization: 'Bearer ' + key } : null);
@@ -731,15 +751,20 @@
 
   // Vrátí údaje o filmu, nebo null. Výsledky si pamatuje, aby se neptal pořád dokola.
   function findInfo(film) {
-    var id = (tmdbKey() ? 't:' : 'w:') + (film.id || film.key + '|' + (film.year || '') + (film.season ? '|s' : '') + (film.first ? '|1' : ''));
+    var base = hasTmdb();
+    var id = (base ? 't:' : 'w:') + (film.id || film.key + '|' + (film.year || '') + (film.season ? '|s' : '') + (film.first ? '|1' : ''));
     var cached = load(INFO_KEY).filter(function (x) { return x.id === id; })[0];
     if (cached) return Promise.resolve(cached.info);
-    return (tmdbKey() ? tmdbFind(film).then(function (info) { return info || wikiFind(film); }) : wikiFind(film)).then(function (info) {
+    return (base ? tmdbFind(film).then(function (info) { return info || wikiFind(film); }) : wikiFind(film)).then(function (info) {
       var list = load(INFO_KEY).filter(function (x) { return x.id !== id; });
       list.unshift({ id: id, info: info });
       store(INFO_KEY, list.slice(0, 80));
       return info;
-    }).catch(function (e) { note('CHYBA údajů o filmu: ' + e.message); return null; });
+    }).catch(function (e) {
+      if (base && !hasTmdb()) return findInfo(film); // prostředník vypadl, zbývá Wikipedie
+      note('CHYBA údajů o filmu: ' + e.message);
+      return null;
+    });
   }
 
   function setBackground(url) {
@@ -943,7 +968,7 @@
   }
 
   function addPoster(c, film) {
-    if (tmdbKey()) findInfo(film).then(function (info) { if (info && info.poster) $('.ptv-img', c).style.backgroundImage = 'url("' + (info.back || info.poster) + '")'; });
+    if (hasTmdb()) findInfo(film).then(function (info) { if (info && info.poster) $('.ptv-img', c).style.backgroundImage = 'url("' + (info.back || info.poster) + '")'; });
   }
 
   // Jeden titul = jedna karta. Série se otevře na výběr dílu.
@@ -1121,12 +1146,21 @@
       addLine(lines, 'Pokračovat ve sledování', watched.slice(0, 12).map(function (h) {
         var info = parseName(h.title);
         var c = card({ url: h.url, title: info.title || h.title, img: h.img, left: time(h.pos) + ' / ' + time(h.dur), progress: Math.round(h.pos / h.dur * 100) });
-        if (tmdbKey()) findInfo(info).then(function (i) { if (i && i.back) $('.ptv-img', c).style.backgroundImage = 'url("' + i.back + '")'; });
+        if (hasTmdb()) findInfo(info).then(function (i) { if (i && i.back) $('.ptv-img', c).style.backgroundImage = 'url("' + i.back + '")'; });
         return c;
       }));
     }
 
-    if (tmdbKey()) {
+    function welcome() {
+      setBackground('');
+      top.appendChild(el('div', { 'class': 'ptv-hero', style: 'min-height:0;padding-bottom:1.4vw' }, [
+        el('h1', { text: watched.length ? 'Vítejte zpátky' : 'Co si dnes pustíte?' }),
+        el('p', { 'class': 'ptv-about', text: 'Napište nebo řekněte název filmu. Plakáty, hodnocení a tipy na filmy se ukážou, až připojíte databázi TMDB.' }),
+        el('button', { 'class': 'ptv-btn', text: 'Připojit plakáty', onclick: openKeySetup })
+      ]));
+    }
+
+    if (hasTmdb()) {
       tmdb('trending/movie/week').then(function (data) {
         if (!document.contains(top)) return null;
         var films = data.results.map(tmdbItem).filter(function (f) { return f.poster; });
@@ -1148,16 +1182,10 @@
         });
       }).catch(function (e) {
         note('CHYBA databáze filmů: ' + e.message);
+        if (!hasTmdb()) { if (document.contains(top) && !top.firstChild) welcome(); return; }
         if (e.message === '401') { store(TMDB_KEY, []); rest.appendChild(el('div', { 'class': 'ptv-hint', text: 'Klíč k databázi filmů přestal platit, zadejte ho prosím znovu.' })); }
       });
-    } else {
-      setBackground('');
-      top.appendChild(el('div', { 'class': 'ptv-hero', style: 'min-height:0;padding-bottom:1.4vw' }, [
-        el('h1', { text: watched.length ? 'Vítejte zpátky' : 'Co si dnes pustíte?' }),
-        el('p', { 'class': 'ptv-about', text: 'Napište nebo řekněte název filmu. Plakáty, hodnocení a tipy na filmy se ukážou, až připojíte databázi TMDB.' }),
-        el('button', { 'class': 'ptv-btn', text: 'Připojit plakáty', onclick: openKeySetup })
-      ]));
-    }
+    } else welcome();
 
     if (searches.length) {
       addLine(lines, 'Poslední hledání', searches.map(function (q) {
@@ -1722,11 +1750,21 @@
     }
   }, true);
 
+  // Zavaděč hledá novou verzi jednou od spuštění, jenže televize aplikaci při vypnutí jen uspí.
+  // Po hodině proto značku smaže a zavaděč se na další stránce podívá znovu.
+  function recheckVersion() {
+    var last = +session('ptv-checked-at') || 0;
+    if (last && Date.now() - last < 3600000) return;
+    session('ptv-checked-at', String(Date.now()));
+    if (last) session('ptv-checked', null);
+  }
+
   /* ---------- start ---------- */
 
   function start() {
     document.head.appendChild(el('style', { text: CSS }));
     watchErrors();
+    recheckVersion();
     note('verze ' + VERSION + ', stránka: ' + pageName() + ', ' + (signedIn() ? 'přihlášen' : 'nepřihlášen'));
     try {
       if ($('#video-wrap')) startPlayer();
