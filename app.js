@@ -50,13 +50,14 @@
   var SEARCH_KEY = 'ptv-searches';
   var WEB_KEY = 'ptv-web';
   var WANT_KEY = 'ptv-want';   // film, na který se kliklo na úvodní stránce
+  var SERIES_KEY = 'ptv-series'; // dohledané díly otevřeného seriálu
   var GROUP_KEY = 'ptv-group'; // naposledy zobrazený film ve výsledcích
   var INFO_KEY = 'ptv-info3';
   var FIT_KEY = 'ptv-fit';
   var TMDB_KEY = 'ptv-tmdb';
   var POSTERS = 'https://prehrajto-plakaty.martin-biolek-cz.workers.dev'; // adresa prostředníka, který má klíč k databázi TMDB (složka prehrajto-plakaty)
   var LOG_KEY = 'ptv-log';
-  var VERSION = '0.6.1'; // stejná jako v package.json
+  var VERSION = '0.7.0'; // stejná jako v package.json
   var VOICE_URL = 'http://127.0.0.1:8199/tv';
   var LOG_URL = 'http://127.0.0.1:8199/log';
   // Stránky webu, které umíme ukázat jako TV mřížku.
@@ -114,6 +115,7 @@
     '.ptv-bar{position:absolute;left:0;bottom:0;height:.45vw;background:#ffb52e}',
     '.ptv-t{height:4.6vw;padding:.5vw .7vw;overflow:hidden;font-size:1.25vw;word-wrap:break-word}',
     '.ptv-more{display:flex;align-items:center;justify-content:center;min-height:10vw;font-size:1.7vw}',
+    '.ptv-line .ptv-btn{flex:none}',
     '.ptv-chips .ptv-btn{margin-bottom:1vw}',
     '.ptv-hint{color:#a9afb9;font-size:1.3vw;margin:1.5vw 0}',
     '#ptv-exitweb{position:fixed;left:1vw;bottom:1vw;z-index:99990;margin:0;box-shadow:0 0 1vw rgba(0,0,0,.6)}',
@@ -425,6 +427,23 @@
   }
   function isYear(word) { return /^(19[2-9]\d|20[0-2]\d)$/.test(word || ''); }
 
+  // Číslo série a dílu v různých zápisech: S05E03, S05 E03, 5x03, 5. série 3. díl, série 5 díl 3.
+  function episodeAt(text) {
+    return /^s(\d{1,2}) ?(?:e|ep) ?(\d{1,3})/.exec(text) || /^(\d{1,2})x(\d{2})(?= |$)/.exec(text) ||
+      /^(\d{1,2}) (?:serie|rada|sezona) (\d{1,3}) (?:dil|epizoda|cast)(?= |$)/.exec(text) ||
+      /^(?:serie|rada|sezona|season) (\d{1,2}) (?:dil|epizoda|cast|episode) (\d{1,3})(?= |$)/.exec(text);
+  }
+
+  // Název dílu bývá hned za jeho číslem. Krátké zbytky jsou podpisy, ne názvy.
+  function partName(words) {
+    for (var n = 0; n < words.length; n++) {
+      var w = plain(words[n]);
+      if (/^\d/.test(w) || STOP.test(w) || STOP_PAIR.test(w + ' ' + plain(words[n + 1] || ''))) break;
+    }
+    var name = words.slice(0, n).join(' ');
+    return name.length > 4 ? name : '';
+  }
+
   // Z názvu souboru získá název filmu, rok a u seriálu číslo dílu.
   function parseName(name) {
     var words = name.replace(/['’`]/g, '').split(/[^0-9A-Za-z\u00c0-\u024f]+/).filter(Boolean).map(function (w) {
@@ -435,8 +454,12 @@
     });
     var low = words.map(plain), end = words.length, info = { year: 0, season: 0, episode: 0 };
     for (var i = 0; i < words.length; i++) {
-      var ep = /^s(\d{1,2})e(\d{1,3})/.exec(low[i]) || /^(\d{1,2})x(\d{2})$/.exec(low[i]);
-      if (ep) { info.season = +ep[1]; info.episode = +ep[2]; end = Math.min(end, i); break; }
+      var ep = episodeAt(low.slice(i, i + 4).join(' '));
+      if (ep) {
+        info.season = +ep[1]; info.episode = +ep[2]; end = Math.min(end, i);
+        info.part = partName(words.slice(i + ep[0].split(' ').length));
+        break;
+      }
       if (i >= end || !i) continue;
       if (STOP.test(low[i]) || STOP_PAIR.test(low[i] + ' ' + low[i + 1]) || (isYear(low[i]) && !isYear(low[i + 1]))) end = i;
     }
@@ -469,9 +492,10 @@
 
   function sameFilm(group, item) {
     if (group.season !== item.season || group.episode !== item.episode) return 0;
-    if (group.year && item.year && Math.abs(group.year - item.year) > 1) return 0;
     var a = group.key, b = item.key;
+    // U seriálu píšou někteří rok první série, jiní rok vysílání dílu.
     if (group.season) return a === b ? 3 : 0;
+    if (group.year && item.year && Math.abs(group.year - item.year) > 1) return 0;
     var close = !!item.sec && Math.abs(group.sec - item.sec) <= 90;
     // Ukázky a rozhovory mají stejný název, ale jsou krátké.
     if (item.sec && group.sec && Math.min(item.sec, group.sec) < 0.6 * Math.max(item.sec, group.sec)) return 0;
@@ -517,6 +541,39 @@
       g.name = longer || g.title;
     });
     return groups.sort(function (a, b) { return a.order - b.order; });
+  }
+
+  // Díly jednoho seriálu popořadě.
+  function episodesOf(groups, key) {
+    return groups.filter(function (g) { return g.season && g.key === key; }).sort(function (a, b) { return a.season - b.season || a.episode - b.episode; });
+  }
+
+  // Nejčastější zápis názvu seriálu, přednost má ten s háčky.
+  function showTitle(parts) {
+    var count = {};
+    parts.forEach(function (g) { count[g.title] = (count[g.title] || 0) + g.files.length; });
+    function rate(t) { return (plain(t) !== t.toLowerCase() ? 2e5 : 0) + (t !== t.toLowerCase() && t !== t.toUpperCase() ? 1e5 : 0) + count[t]; }
+    return Object.keys(count).sort(function (a, b) { return rate(b) - rate(a); })[0] || '';
+  }
+
+  function episodeName(g) {
+    var count = {};
+    g.files.forEach(function (f) { var name = parseName(f.t).part; if (name) count[name] = (count[name] || 0) + 1; });
+    var best = Object.keys(count).sort(function (a, b) { return count[b] - count[a] || (plain(b) !== b.toLowerCase() ? 1 : 0) - (plain(a) !== a.toLowerCase() ? 1 : 0); })[0];
+    return g.episode + '. díl' + (best ? ' – ' + best : '');
+  }
+
+  function episodesLabel(n) { return n + (n === 1 ? ' díl' : n > 1 && n < 5 ? ' díly' : ' dílů'); }
+
+  // Z každého seriálu nechá jen první položku, filmy všechny.
+  function oncePerShow(list, infoOf) {
+    var seen = {};
+    return list.filter(function (x) {
+      var info = infoOf ? infoOf(x) : x;
+      if (!info.season) return true;
+      if (seen['k' + info.key]) return false;
+      return (seen['k' + info.key] = true);
+    });
   }
 
   // Společný začátek názvů dvou dílů jedné série (počet slov), nebo 0.
@@ -701,6 +758,8 @@
         var info = tmdbItem(m);
         info.genres = (m.genres || []).slice(0, 3).map(function (g) { return g.name.toLowerCase(); }).join(', ');
         info.cast = (m.credits && m.credits.cast || []).slice(0, 4).map(function (c) { return c.name; }).join(', ');
+        // Kolik má seriál sérií a dílů: [číslo série, počet dílů].
+        if (m.seasons) info.seasons = m.seasons.filter(function (s) { return s.season_number > 0 && s.episode_count > 0; }).map(function (s) { return [s.season_number, s.episode_count]; });
         info.source = 'Údaje o filmu: TMDB. Aplikace používá TMDB API, ale TMDB ji neschválila ani nepodporuje.';
         return info;
       });
@@ -752,7 +811,7 @@
   // Vrátí údaje o filmu, nebo null. Výsledky si pamatuje, aby se neptal pořád dokola.
   function findInfo(film) {
     var base = hasTmdb();
-    var id = (base ? 't:' : 'w:') + (film.id || film.key + '|' + (film.year || '') + (film.season ? '|s' : '') + (film.first ? '|1' : ''));
+    var id = (base ? 't:' : 'w:') + (film.id || film.key + '|' + (film.year || '') + (film.season ? '|s2' : '') + (film.first ? '|1' : ''));
     var cached = load(INFO_KEY).filter(function (x) { return x.id === id; })[0];
     if (cached) return Promise.resolve(cached.info);
     return (base ? tmdbFind(film).then(function (info) { return info || wikiFind(film); }) : wikiFind(film)).then(function (info) {
@@ -798,14 +857,164 @@
     if (want && want.q !== query) want = null;
     if (want && want.u && !items.some(function (f) { return f.u === want.u; })) items.unshift(want);
     note('nalezeno souborů: ' + items.length);
+
+    // Díly dohledané po sériích zůstanou i po návratu z přehrávání. next[série] = adresa další stránky, '' = víc jich není.
+    var found = null, open = null, started = false;
+    try { found = JSON.parse(session(SERIES_KEY)); } catch (e) { /* nic uloženého */ }
+    if (!found || found.q !== query) found = { q: query, items: [], next: {} };
+    items = items.concat(fresh(found.items));
     render(true);
 
-    function groupId(g) { return g.key + '|' + g.year + '|' + g.season + '|' + g.episode; }
+    function fresh(list) { return list.filter(function (f) { return !items.some(function (x) { return x.u === f.u; }); }); }
+    function groupId(g) { return g.key + '|' + (g.season ? '' : g.year) + '|' + g.season + '|' + g.episode; }
+
+    // Hledání seriálu bez čísla dílu otevře přehled sérií.
+    function startSeries(groups, saved) {
+      var back = saved.indexOf(query + '|seriál|') === 0 ? saved.slice(query.length + 8).split('|') : null;
+      if (back) return { season: +back[0], key: back[1] };
+      if (!chosen || !chosen.season || !chosen.key || parseName(query).season || want && want.u || saved === query + '|' + groupId(chosen)) return null;
+      var asked = /(?:^| )s(\d{1,2})$|(?:^| )(\d{1,2})\.? (?:serie|rada|sezona)$/.exec(plain(query).trim());
+      return { key: chosen.key, season: asked ? +(asked[1] || asked[2]) : 0 };
+    }
+
+    function openSeries(key, season, from) {
+      open = { key: key, season: season, from: from };
+      render();
+    }
+
+    function openGroup(x) {
+      open = null;
+      session(GROUP_KEY, query + '|' + groupId(x));
+      render();
+    }
+
+    // Ostatní nálezy: film je jedna karta a seriál taky jedna.
+    function otherCards(list) {
+      return oncePerShow(list).map(function (x) {
+        var c = card({ url: '#', title: x.season ? x.title + ' (seriál)' : filmName(x) + (x.year ? ' (' + x.year + ')' : ''), img: x.files[0].i, left: x.season ? '' : x.files[0].d });
+        c.setAttribute('data-film', x.files[0].u);
+        c.onclick = function (e) { e.preventDefault(); if (x.season) openSeries(x.key, 0); else openGroup(x); };
+        return c;
+      });
+    }
+
+    function episodeCard(g) {
+      var c = card({
+        url: '#', title: episodeName(g), img: g.files[0].i, left: g.files[0].d,
+        progress: Math.max.apply(null, g.files.map(function (f) { return watchedPart(f.u); }))
+      });
+      c.setAttribute('data-film', g.files.map(function (f) { return f.u; }).join('\n'));
+      c.setAttribute('data-episode', g.season + 'x' + g.episode);
+      c.onclick = function (e) { e.preventDefault(); openGroup(g); };
+      return c;
+    }
+
+    function renderSeries(groups) {
+      var key = open.key, parts = episodesOf(groups, key), title = showTitle(parts), known = [], busy = false, failed = false;
+      if (!open.season) {
+        // Začne tam, kde se naposledy skončilo.
+        var last = load(HISTORY_KEY).map(function (h) { return parseName(h.title); }).filter(function (i) { return i.season && i.key === key; })[0];
+        open.season = last ? last.season : parts[0].season;
+      }
+      var heading = el('h1', { text: title }), facts = el('div', {}), about = el('p', { 'class': 'ptv-about' });
+      var tabs = el('div', { 'class': 'ptv-line' }), label = el('div', { 'class': 'ptv-h' }), grid = el('div', { 'class': 'ptv-grid' });
+      var foot = el('div', { 'class': 'ptv-foot' }), rest = el('div', {}), credit = el('div', { 'class': 'ptv-credit' });
+      setBackground('');
+      body.appendChild(el('div', { 'class': 'ptv-hero', style: 'min-height:0' }, [heading, facts, about]));
+      [tabs, label, grid, foot, rest, credit].forEach(function (n) { body.appendChild(n); });
+      var others = otherCards(groups.filter(function (x) { return x.key !== key || !x.season; }));
+      if (others.length) {
+        rest.appendChild(el('div', { 'class': 'ptv-h', text: 'Další nalezené' }));
+        rest.appendChild(el('div', { 'class': 'ptv-line' }, others));
+      }
+      draw();
+      setFocus($all('[data-episode]', grid).filter(function (c) { return c.getAttribute('data-episode') === open.from; })[0] || $('.ptv-on', tabs));
+      if (!open.from) body.scrollTop = 0;
+      searchSeason();
+
+      findInfo({ title: title, key: key, year: 0, season: 1 }).then(function (info) {
+        if (!info || !document.contains(tabs)) return;
+        about.textContent = shorten(info.text || '', 240);
+        facts.appendChild(metaLine(info, info.year, 0));
+        credit.textContent = info.source || '';
+        setBackground(info.back);
+        known = info.seasons || [];
+        draw();
+      });
+
+      // Překreslí série a díly, zvýraznění nechá na stejném místě.
+      function draw() {
+        var n = open.season, at = current && document.contains(current) && current.getAttribute('data-keep');
+        parts = episodesOf(groupItems(items), key);
+        var seasons = parts.map(function (g) { return g.season; }).concat(known.map(function (s) { return s[0]; }), n)
+          .filter(function (s, i, all) { return all.indexOf(s) === i; }).sort(function (a, b) { return a - b; });
+        var here = parts.filter(function (g) { return g.season === n; }), total = (known.filter(function (s) { return s[0] === n; })[0] || [0, 0])[1];
+        session(GROUP_KEY, query + '|seriál|' + n + '|' + key);
+
+        [tabs, grid, foot].forEach(function (x) { x.textContent = ''; });
+        seasons.forEach(function (s) {
+          tabs.appendChild(el('button', {
+            'class': 'ptv-btn' + (s === n ? ' ptv-on' : ''), 'data-keep': 's' + s, text: s + '. série', onclick: function () {
+              if (busy || s === open.season) return;
+              open.season = s; failed = false;
+              draw();
+              searchSeason();
+            }
+          }));
+        });
+        // Řada sérií zůstane u té otevřené.
+        var on = $('.ptv-on', tabs).getBoundingClientRect(), row = tabs.getBoundingClientRect();
+        tabs.scrollLeft += on.left + on.width / 2 - row.left - row.width / 2;
+        label.textContent = n + '. série: ' + (here.length ? episodesLabel(here.length) + (total > here.length ? ' z ' + total : '') : busy ? 'hledám díly…' : 'žádný díl se nenašel');
+        here.forEach(function (g) {
+          var c = episodeCard(g);
+          c.setAttribute('data-keep', 'e' + g.episode);
+          grid.appendChild(c);
+        });
+        if (busy || failed || found.next[n]) {
+          foot.appendChild(el('button', {
+            'class': 'ptv-btn', 'data-keep': 'more', onclick: function () { searchSeason(true); },
+            text: busy ? 'Hledám další díly…' : failed ? 'Hledání se nepovedlo, zkusit znovu' : 'Hledat další díly ' + n + '. série'
+          }));
+        }
+        foot.appendChild(el('button', { 'class': 'ptv-btn', 'data-keep': 'all', text: 'Všechny nalezené soubory (' + items.length + ')', onclick: function () { showAll = true; render(); } }));
+        if (at) setFocus($('[data-keep="' + at + '"]', body) || $('.ptv-on', tabs));
+      }
+
+      // Web vrací díly napřeskáčku po malých částech, proto se každá série dohledá zvlášť.
+      function searchSeason(more) {
+        var n = open.season, url = found.next[n];
+        if (busy || url === '' || url && !more) return;
+        busy = true; failed = false;
+        draw();
+        fetch(url || '/hledej/' + encodeURIComponent(title + ' S' + two(n)), { credentials: 'same-origin' }).then(function (r) {
+          if (!r.ok) throw new Error(r.status);
+          return r.text();
+        }).then(function (html) {
+          var doc = new DOMParser().parseFromString(html, 'text/html'), all = readItems(doc), added = fresh(all);
+          items = items.concat(added);
+          found.items = found.items.concat(added);
+          // Když už na stránce nic z této série není, další stránky nemá smysl zkoušet.
+          found.next[n] = all.some(function (f) { var i = parseName(f.t); return i.season === n && i.key === key; }) && nextPage(doc) || '';
+          session(SERIES_KEY, JSON.stringify(found));
+          note(n + '. série: dohledáno souborů ' + added.length);
+        }).catch(function (e) {
+          failed = true;
+          note('CHYBA hledání dílů: ' + e.message);
+        }).then(function () {
+          busy = false;
+          if (document.contains(tabs)) draw();
+        });
+      }
+    }
 
     function render(first) {
       var groups = groupItems(items);
       var saved = session(GROUP_KEY) || '';
       chosen = groups.filter(function (g) { return query + '|' + groupId(g) === saved; })[0] || pickGroup(groups, want && want.q === query && want.year ? query + ' ' + want.year : query, want);
+      if (!started) { started = true; open = startSeries(groups, saved); }
+      if (open && !episodesOf(groups, open.key).length) open = null;
+      stepBack = null;
       body.textContent = '';
       body.scrollTop = 0;
       if (!chosen) {
@@ -814,11 +1023,12 @@
         if (first) setFocus($('#ptv-q'));
         return;
       }
-      if (showAll) renderAll(); else renderFilm(groups);
+      if (showAll) renderAll(); else if (open) renderSeries(groups); else renderFilm(groups);
     }
 
     function renderAll() {
-      var back = el('button', { 'class': 'ptv-btn', text: 'Zpět na film', onclick: function () { showAll = false; render(); } });
+      var back = el('button', { 'class': 'ptv-btn', text: open ? 'Zpět na seriál' : 'Zpět na film', onclick: function () { showAll = false; render(); } });
+      stepBack = back.onclick;
       body.appendChild(el('div', { style: 'margin-bottom:1.6vw' }, [back]));
       body.appendChild(el('div', { 'class': 'ptv-grid' }, items.map(function (f) {
         return card({ url: f.u, title: f.t, img: f.i, left: f.d, right: f.s, progress: watchedPart(f.u) });
@@ -866,19 +1076,24 @@
       ])]));
 
       var others = groups.filter(function (x) { return x !== g; });
-      if (g.season) {
-        // U seriálu jdou nejdřív díly téhož seriálu popořadě.
-        var same = function (x) { return x.season && x.key === g.key ? 1 : 0; };
-        others.sort(function (a, b) { return same(b) - same(a) || (same(a) ? a.season - b.season || a.episode - b.episode : 0); });
+      if (g.season && g.key) {
+        var toSeries = function () { openSeries(g.key, g.season, g.season + 'x' + g.episode); };
+        stepBack = toSeries;
+        body.appendChild(el('div', {}, [el('button', { 'class': 'ptv-btn', text: 'Všechny série a díly', onclick: toSeries })]));
+        var after = episodesOf(groups, g.key).filter(function (x) { return x.season > g.season || x.season === g.season && x.episode > g.episode; }).slice(0, 20);
+        if (after.length) {
+          body.appendChild(el('div', { 'class': 'ptv-h', text: 'Následující díly' }));
+          body.appendChild(el('div', { 'class': 'ptv-line' }, after.map(function (x) {
+            var c = episodeCard(x);
+            $('.ptv-t', c).textContent = x.season + '. série, ' + episodeName(x);
+            return c;
+          })));
+        }
+        others = others.filter(function (x) { return !x.season || x.key !== g.key; });
       }
       if (others.length) {
-        body.appendChild(el('div', { 'class': 'ptv-h', text: g.season ? 'Další díly' : 'Další nalezené' }));
-        body.appendChild(el('div', { 'class': 'ptv-line' }, others.map(function (x) {
-          var c = card({ url: '#', title: filmName(x) + (x.year ? ' (' + x.year + ')' : ''), img: x.files[0].i, left: x.files[0].d });
-          c.setAttribute('data-film', x.files[0].u);
-          c.onclick = function (e) { e.preventDefault(); session(GROUP_KEY, query + '|' + groupId(x)); render(); };
-          return c;
-        })));
+        body.appendChild(el('div', { 'class': 'ptv-h', text: 'Další nalezené' }));
+        body.appendChild(el('div', { 'class': 'ptv-line' }, otherCards(others)));
       }
       var more = next ? el('button', { 'class': 'ptv-btn', text: 'Hledat dál', onclick: function () { loadMore(more); } }) : null;
       body.appendChild(el('div', { 'class': 'ptv-foot' }, [
@@ -895,7 +1110,7 @@
 
       findInfo({ title: g.name, key: parseName(g.name).key, first: g.first, year: g.year, season: g.season, id: want && want.id && !g.season && want.year === g.year ? want.id : 0 }).then(function (info) {
         if (!document.contains(about)) return;
-        about.textContent = info && info.text ? shorten(info.text, 380) : 'K tomuto filmu se nepodařilo najít popis.';
+        about.textContent = info && info.text ? shorten(info.text, 380) : 'Popis se nepodařilo najít.';
         if (!info || !info.poster) { cover.style.display = 'none'; setBackground(info && info.back || g.files[0].i); }
         if (!info) return;
         if (info.title && !g.season) title.textContent = info.title;
@@ -982,12 +1197,24 @@
   }
 
   function openFamily(f, from) {
-    var cards = f.parts.map(groupCard);
+    var cards = f.parts.map(groupCard), series = f.parts.filter(function (p) { return p.season && p.key; });
+    var blocks = [];
+    if (series.length) {
+      // Díly seriálu se rozdělí podle sérií, filmy zůstanou nahoře.
+      var seasons = f.parts.map(function (p) { return p.season; }).filter(function (s, i, all) { return all.indexOf(s) === i; });
+      seasons.forEach(function (s) {
+        if (s) blocks.push(el('div', { 'class': 'ptv-h', text: s + '. série' }));
+        blocks.push(el('div', { 'class': 'ptv-grid' }, cards.filter(function (c, i) { return f.parts[i].season === s; })));
+      });
+      blocks.push(el('div', { 'class': 'ptv-foot' }, [el('button', { 'class': 'ptv-btn', text: 'Všechny série a díly', onclick: function () {
+        openFilm({ title: showTitle(series.filter(function (p) { return p.key === series[0].key; })) });
+        session('ptv-last', series[0].files[0].u);
+      } })]));
+    } else blocks.push(el('div', { 'class': 'ptv-grid' }, cards));
     var view = el('div', { id: 'ptv-family' }, [
       el('h1', { text: f.title }),
-      el('div', { 'class': 'ptv-hint', text: partsLabel(f) + '. Tlačítko Zpět vás vrátí na seznam.' }),
-      el('div', { 'class': 'ptv-grid' }, cards)
-    ]);
+      el('div', { 'class': 'ptv-hint', text: partsLabel(f) + '. Tlačítko Zpět vás vrátí na seznam.' })
+    ].concat(blocks));
     view.__from = from;
     $('#ptv-app').appendChild(view);
     setFocus(cards[0]);
@@ -1118,7 +1345,7 @@
       var files = readItems(new DOMParser().parseFromString(html, 'text/html'));
       note(LISTS[url] + ': ' + files.length + ' filmů');
       if (!files.length) { box.lastChild.textContent = 'Zatím tu nic není.'; return; }
-      var cards = url === WATCHING ? groupFamilies(files).map(familyCard) : groupItems(files).slice(0, 14).map(groupCard);
+      var cards = url === WATCHING ? groupFamilies(files).map(familyCard) : oncePerShow(groupItems(files)).slice(0, 14).map(groupCard);
       cards.push(el('a', { 'class': 'ptv-card ptv-more', href: url, text: 'Zobrazit vše' }));
       box.removeChild(box.lastChild);
       box.appendChild(el('div', { 'class': 'ptv-line' }, cards));
@@ -1143,9 +1370,9 @@
     [top, lines, rest].forEach(function (n) { body.appendChild(n); });
 
     if (watched.length) {
-      addLine(lines, 'Pokračovat ve sledování', watched.slice(0, 12).map(function (h) {
+      addLine(lines, 'Pokračovat ve sledování', oncePerShow(watched, function (h) { return parseName(h.title); }).slice(0, 12).map(function (h) {
         var info = parseName(h.title);
-        var c = card({ url: h.url, title: info.title || h.title, img: h.img, left: time(h.pos) + ' / ' + time(h.dur), progress: Math.round(h.pos / h.dur * 100) });
+        var c = card({ url: h.url, title: info.season ? info.title + ' S' + two(info.season) + 'E' + two(info.episode) : info.title || h.title, img: h.img, left: time(h.pos) + ' / ' + time(h.dur), progress: Math.round(h.pos / h.dur * 100) });
         if (hasTmdb()) findInfo(info).then(function (i) { if (i && i.back) $('.ptv-img', c).style.backgroundImage = 'url("' + i.back + '")'; });
         return c;
       }));
@@ -1314,6 +1541,7 @@
 
   function startApp(isSearch) {
     mode = 'app';
+    stepBack = null;
     document.documentElement.classList.add('ptv-lock');
     var input = el('input', { id: 'ptv-q', type: 'text', placeholder: 'Hledat film nebo seriál', autocomplete: 'off' });
     if (isSearch) {
@@ -1357,8 +1585,11 @@
     });
   }
 
+  var stepBack = null; // kam vede Zpět uvnitř stránky hledání, třeba z dílu na přehled sérií
+
   function appBack() {
     if (closeFamily()) return;
+    if (stepBack && current && current.closest('#ptv-body')) { stepBack(); return; }
     // Ze seznamu filmů vede Zpět nejdřív rovnou k hledání, teprve z lišty dál.
     if (current && current.closest('#ptv-body')) {
       leftAt = current;

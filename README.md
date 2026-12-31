@@ -36,6 +36,11 @@ přes [TizenBrew](https://github.com/reisxd/TizenBrew). S provozovatelem Přehra
 
 Aplikace používá TMDB API, ale TMDB ji neschválila ani nepodporuje.
 
+## Seriály
+
+Hledání seriálu ukáže jednu stránku se sériemi a díly popořadě. Díly každé série se dohledají na webu po jejím otevření.
+Pozná se zápis S05E03, 5x03 nebo 5. série 3. díl. Díly bez čísla série zůstávají mezi ostatními nálezy.
+
 ## Ovládání seznamů
 
 - Šipky přecházejí mezi filmy, **OK** film pustí.
