@@ -48,16 +48,44 @@
   };
   var HISTORY_KEY = 'ptv-history';
   var SEARCH_KEY = 'ptv-searches';
+  var SEEN_KEY = 'ptv-videno'; // co profil pustil, i když to už dokoukal
+  var PERSONAL = [HISTORY_KEY, SEARCH_KEY, SEEN_KEY, 'ptv-tipy', 'ptv-tajne']; // každý profil má svoje
+  var TIPS_KEY = 'ptv-tipy'; // doporučené filmy: [podle čeho, kdy, filmy]
+  var STATS_KEY = 'ptv-zdroje'; // přehrané filmy: [soubor, w = Webshare nebo p = Přehraj.to, kdy, důvod, název chybějícího]
+  var OFF_KEY = 'ptv-jen-webshare';
+  var WHY_KEY = 'ptv-duvod';
+  var MANAGER = 'https://prehrajto-sprava.martin-biolek-cz.workers.dev'; // správa v mobilu (složka prehrajto-sprava)
+  var PAIR_KEY = 'ptv-sprava'; // [klíč zařízení, název rodiny, poslední spojení, 1 = pozastaveno]
+  var REMOVED_KEY = 'ptv-smazane'; // smazané profily, o kterých správa ještě neví: [id, kdy]
+  var PHOTOS_KEY = 'ptv-fotky'; // fotky profilů ze správy: [označení, obrázek]
+  var FAMILY_KEY = 'ptv-rodina'; // rodina, které patří uložené profily
+  var MUST_KEY = 'ptv-prihlaseni'; // 1 = bez přihlášení rodiny se aplikace neotevře
+  var BOX_KEY = 'ptv-klic'; // [veřejný, soukromý] klíč pro zprávy z mobilu
+  var WRONG_KEY = 'ptv-ucty-chyba'; // účty z mobilu, které se nepodařilo připojit
+  var OFF_TIME = 'ptv-vypnuto-kdy';
+  var LOG_COPY = 'ptv-zaznam'; // posledních 150 řádků pro správu, jen když je připojená
+  var SECRET_SEEN = 'ptv-tajne'; // naposledy zhlédnuté v sekci 18+, ukazuje se jen v ní
+  var SECRET_KEY = 'ptv-bez-stop'; // film ze sekce 18+, který se nezapisuje
+  var PROFILES_KEY = 'ptv-profily';
+  var PROFILE_KEY = 'ptv-profil'; // vybraný profil, platí do zavření aplikace
+  var PIN_KEY = 'ptv-pin';
+  var PIN_WRONG = 'ptv-pin-chyby';
+  var AGE_KEY = 'ptv-vek2'; // zjištěné věkové hodnocení: [titul, věk, kdy]
   var WEB_KEY = 'ptv-web';
   var WANT_KEY = 'ptv-want';   // film, na který se kliklo na úvodní stránce
   var SERIES_KEY = 'ptv-series'; // dohledané díly otevřeného seriálu
   var GROUP_KEY = 'ptv-group'; // naposledy zobrazený film ve výsledcích
+  var RESCUE_KEY = 'ptv-podobne'; // nálezy pod jiným názvem, když celý název nic nenašel
+  var FILTER_KEY = 'ptv-filtr'; // otevřený výběr podle žánru nebo herce
   var INFO_KEY = 'ptv-info3';
   var FIT_KEY = 'ptv-fit';
+  var PLAYS_KEY = 'ptv-hraje'; // ověřené soubory: [soubor, řádků obrazu, nepřehrajitelný, jazyky zvuku, délka, pozdější český zvuk]
   var TMDB_KEY = 'ptv-tmdb';
   var POSTERS = 'https://prehrajto-plakaty.martin-biolek-cz.workers.dev'; // adresa prostředníka, který má klíč k databázi TMDB (složka prehrajto-plakaty)
+  var WS_KEY = 'ptv-webshare'; // [přihlašovací značka, předplatné, kdy ověřeno]
+  var WS_FOUND = 'ptv-ws-nalezeno'; // poslední nálezy z Webshare podle hledaného názvu
   var LOG_KEY = 'ptv-log';
-  var VERSION = '0.7.0'; // stejná jako v package.json
+  var VERSION = '0.9.0'; // stejná jako v package.json
   var VOICE_URL = 'http://127.0.0.1:8199/tv';
   var LOG_URL = 'http://127.0.0.1:8199/log';
   // Stránky webu, které umíme ukázat jako TV mřížku.
@@ -84,6 +112,7 @@
     '#ptv-q{flex:1;min-width:0;height:3.4vw;margin:0 1vw 0 0;padding:0 1.6vw;border:0;border-radius:1.7vw;background:rgba(255,255,255,.14);color:#fff;font-size:1.5vw}',
     '#ptv-q::-webkit-input-placeholder{color:#c9ced8}',
     '#ptv-q.ptv-focus,#ptv-q:focus{background:#fff;color:#111}#ptv-q.ptv-focus::-webkit-input-placeholder{color:#555}',
+    '.ptv-key{display:block;width:60vw;height:3.6vw;margin:0 0 1vw;padding:0 1.6vw;border:0;border-radius:.6vw;background:#fff;color:#111;font-size:1.5vw}.ptv-key.ptv-focus{outline:.4vw solid #ffb52e!important}',
     '.ptv-h{font-size:1.65vw;font-weight:600;margin:1.6vw 0 .9vw;color:#fff}',
     '.ptv-grid{display:grid;grid-template-columns:repeat(4,1fr);grid-gap:1.6vw}',
     // Řada, která se posouvá do stran. Okraje nechávají místo zvětšené kartě.
@@ -103,6 +132,11 @@
     '.ptv-film .ptv-opts{margin-bottom:2.6vw}.ptv-film .ptv-h{margin:0 0 1.3vw}.ptv-foot{margin-top:2.6vw}',
     '#ptv-wait{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:100005;background:rgba(11,13,18,.92);color:#fff;border-radius:.9vw;padding:1.3vw 2.8vw;font:600 2vw "Open Sans",Arial,sans-serif}',
     '#ptv-family{position:absolute;top:0;left:0;right:0;bottom:0;overflow-y:auto;overflow-x:hidden;padding:3vw 4.7vw 4vw;background:#0b0d12}#ptv-family::-webkit-scrollbar{display:none}#ptv-family h1{font-size:3.4vw;line-height:1.15;margin:0;color:#fff;font-family:inherit}',
+    '#ptv-filter{position:absolute;top:0;left:0;right:0;bottom:0;overflow-y:auto;overflow-x:hidden;padding:3vw 4.7vw 4vw;background:#0b0d12}#ptv-filter::-webkit-scrollbar{display:none}#ptv-filter h1{font-size:3.4vw;line-height:1.15;margin:0 0 1.2vw;color:#fff;font-family:inherit;font-weight:700}#ptv-filter .ptv-grid{grid-template-columns:repeat(7,1fr)}#ptv-filter .ptv-foot{margin-top:2vw}',
+    '#ptv-filter.ptv-browse{display:flex;flex-direction:column;overflow:hidden;padding:2vw 4.7vw 1.4vw}.ptv-browse>*{position:relative}.ptv-browse>.ptv-browseback{position:absolute;top:0;left:0;right:0;bottom:0;background:#0b0d12 center top/cover no-repeat}.ptv-browseback:after{content:"";position:absolute;top:0;left:0;right:0;bottom:0;background:linear-gradient(90deg,#0b0d12 8%,rgba(11,13,18,.82) 45%,rgba(11,13,18,.3)),linear-gradient(0deg,#0b0d12 30%,rgba(11,13,18,0) 75%)}',
+    '.ptv-browsetools{flex:none}.ptv-browsefilm{flex:1;min-height:0;overflow:hidden;padding-top:2vw;max-width:62vw}.ptv-browsefilm .ptv-about{max-width:none;font-size:1.5vw;margin:0}#ptv-filter .ptv-browsefilm h1{font-size:3.8vw;margin-bottom:.7vw}#ptv-filter .ptv-browsefilm h1.ptv-long{font-size:2.7vw}.ptv-browse .ptv-line{flex:none}.ptv-browse .ptv-line .ptv-t{height:3vw;max-height:3vw;white-space:nowrap;text-overflow:ellipsis}.ptv-pickmenu .ptv-btn{margin-bottom:.8vw}',
+    '.ptv-find{display:flex;align-items:center}#ptv-actor{width:40vw;height:3.4vw;margin:0 1vw 0 0;padding:0 1.6vw;border:0;border-radius:1.7vw;background:rgba(255,255,255,.14);color:#fff;font-size:1.5vw}#ptv-actor::-webkit-input-placeholder{color:#c9ced8}#ptv-actor.ptv-focus,#ptv-actor:focus{background:#fff;color:#111}#ptv-actor.ptv-focus::-webkit-input-placeholder{color:#555}',
+    '.ptv-actorhead{display:flex;align-items:center;margin-bottom:2vw}.ptv-actor{flex:none;width:10vw;height:15vw;margin-right:2.4vw;border-radius:.9vw;background:#1a1e27 center/cover no-repeat}.ptv-noface{position:absolute;top:0;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;background:#2b2f39;font-size:5vw}',
     '.ptv-cover{flex:none;width:27vw;height:40.5vw;border-radius:.9vw;margin-right:3.4vw;background:#1a1e27 center/cover no-repeat;display:flex;align-items:flex-end;padding:1.6vw;font-size:2.2vw;font-weight:700;line-height:1.15;overflow:hidden}',
     '.ptv-opts{display:flex}',
     '.ptv-opt{position:relative;flex:1;min-width:0;max-width:17vw;text-align:left;border:0;border-radius:.9vw;background:rgba(255,255,255,.12);color:#fff;padding:1vw 1.3vw;margin-right:1.1vw;font-family:inherit;cursor:pointer;line-height:1.35}',
@@ -127,6 +161,11 @@
     'html.ptv-player #video-wrap .video-js,html.ptv-player #video-wrap .jwplayer{width:100%!important;height:100%!important;max-width:none!important;padding:0!important;margin:0!important}',
     'html.ptv-player #video-wrap,html.ptv-player #video-wrap .video-js{overflow:hidden!important}',
     'html.ptv-player #video-wrap .vjs-control-bar,html.ptv-player #video-wrap .vjs-big-play-button{display:none!important}',
+    '#ptv-own{position:fixed;top:0;left:0;right:0;bottom:0;z-index:99999;overflow:hidden;background:#000}',
+    // Film z Webshare na boxu leží pod stránkou: ta zprůhlední a zůstane z ní jen ovládání.
+    'html.ptv-native,html.ptv-native body{background:transparent!important}html.ptv-native #ptv-own{background:transparent}',
+    'html.ptv-native body>*{visibility:hidden!important}html.ptv-native body>#ptv-own,html.ptv-native body>#ptv-osd,html.ptv-native body>#ptv-center,html.ptv-native body>#ptv-menu,html.ptv-native body>#ptv-sub{visibility:visible!important}',
+    '#ptv-sub{position:fixed;left:8vw;right:8vw;bottom:5vw;z-index:100000;text-align:center;white-space:pre-line;color:#fff;font:600 2.7vw/1.35 "Open Sans",Arial,sans-serif;text-shadow:0 0 .4vw #000,.1vw .1vw .2vw #000,-.1vw -.1vw .2vw #000}',
     '#ptv-osd{position:fixed;left:0;right:0;bottom:0;z-index:100001;padding:5vw 4vw 2.2vw;color:#fff;font-family:"Open Sans",Arial,sans-serif;font-size:1.6vw;background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.88));opacity:0;transition:opacity .2s}',
     '#ptv-osd.on{opacity:1}',
     '#ptv-title{font-size:2vw;margin-bottom:1vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
@@ -140,6 +179,23 @@
     '#ptv-menu{position:fixed;left:0;right:0;bottom:0;z-index:100003;background:rgba(18,20,24,.96);color:#fff;padding:1.8vw 4vw 2.4vw;font-family:"Open Sans",Arial,sans-serif;font-size:1.5vw}',
     '.ptv-say{font-size:1.8vw;line-height:1.6;margin-bottom:1.2vw}.ptv-say b{color:#ffb52e;font-size:2.4vw}',
     '.ptv-row{margin-top:.9vw}.ptv-row>span{display:inline-block;width:9vw;color:#c4c8cf}',
+    '#ptv-who{position:fixed;top:0;left:0;right:0;bottom:0;z-index:100002;overflow-y:auto;background:#0b0d12;color:#fff;font-family:"Open Sans",Arial,sans-serif;font-size:1.5vw;line-height:1.42;padding:4vw 4.7vw;display:flex;flex-direction:column;align-items:center}#ptv-who *{box-sizing:border-box}',
+    '#ptv-who h1{font-size:3.4vw;line-height:1.2;margin:3vw 0 2.4vw;color:#fff;font-family:inherit;text-align:center}#ptv-who .ptv-hint{text-align:center;max-width:60vw;min-height:1.9vw;margin:0 0 1.6vw}#ptv-who .ptv-yes{color:#7ddc8f;font-size:1.9vw;font-weight:700}',
+    '.ptv-field{display:block;width:34vw;height:4vw;margin:1.2vw 0 0;padding:0 1.4vw;border:0;border-radius:.6vw;background:rgba(255,255,255,.14);color:#fff;font-size:1.7vw}.ptv-field.ptv-focus,.ptv-field:focus{background:#fff;color:#111}.ptv-field::-webkit-input-placeholder{color:#c9ced8}.ptv-field.ptv-focus::-webkit-input-placeholder{color:#555}',
+    '.ptv-mic{padding:.75vw 1vw;margin-right:.6vw}.ptv-mic svg{display:block;width:1.9vw;height:1.9vw}.ptv-mini{display:inline-block;width:1.9vw;height:1.9vw;margin:-.2vw .6vw -.2vw 0;border-radius:.4vw;vertical-align:middle;overflow:hidden}.ptv-mini svg,.ptv-face svg,.ptv-pick svg{display:block}',
+    '.ptv-face{overflow:hidden}#ptv-who .ptv-form .ptv-pick{width:4vw;height:3.8vw;padding:0;margin-right:.55vw;color:#111;overflow:hidden;vertical-align:middle}#ptv-who .ptv-pick.ptv-on:not(.ptv-focus){box-shadow:0 0 0 .15vw #0b0d12,0 0 0 .4vw #ffb52e}',
+    '.ptv-accounts{display:flex;justify-content:center;margin:1vw 0 1.6vw}.ptv-account{width:33vw;margin:0 1vw;padding:1.8vw 2vw;border-radius:1vw;background:#171a22;font-size:1.4vw}.ptv-account>b{font-size:2vw}.ptv-account>b:before{content:"";display:inline-block;width:1vw;height:1vw;margin-right:.8vw;border-radius:50%;background:#c98500}.ptv-account>b.w:before{background:#3987e5}.ptv-account>span{float:right;margin-top:.5vw;color:#ffc460}.ptv-account>.ptv-good{color:#7fdc9a}.ptv-account p{min-height:4.2vw;margin:.9vw 0 1.2vw;color:#c9ced8;line-height:1.45}',
+    '#ptv-who .ptv-tabs{margin-top:0}#ptv-who .ptv-mic{vertical-align:middle}',
+    '.ptv-people{display:flex;flex-wrap:wrap;justify-content:center}.ptv-person{width:12vw;margin:0 1.2vw 1.6vw;padding:0;border:0;background:none;color:#fff;font-family:inherit;font-size:1.5vw;cursor:pointer;text-align:center}.ptv-person b,.ptv-person>span{display:block}.ptv-person b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ptv-person>span:last-child{color:#c9ced8;font-size:1.2vw;min-height:1.7vw}',
+    '.ptv-person .ptv-face{width:12vw;height:12vw;line-height:12vw;margin-bottom:.9vw;border-radius:1.4vw;background:#2b2f39;font-size:5vw;font-weight:700}.ptv-person.ptv-focus{outline:0!important}.ptv-person.ptv-focus .ptv-face{box-shadow:0 0 0 .3vw #0b0d12,0 0 0 .7vw #fff}',
+    '.ptv-tools{margin-top:1.4vw;text-align:center}.ptv-tools .ptv-btn{margin:0 .5vw 1vw}.ptv-form{width:74vw;margin-bottom:1.8vw}.ptv-form .ptv-row{margin-top:1.5vw}#ptv-name{display:inline-block;margin:0;vertical-align:middle;width:32vw;height:3.6vw;padding:0 1.4vw;border:0;border-radius:.6vw;background:rgba(255,255,255,.14);color:#fff;font-size:1.5vw}#ptv-name.ptv-focus,#ptv-name:focus{background:#fff;color:#111}',
+    '.ptv-btn.ptv-color{width:4.4vw;height:3.4vw;padding:0;color:#111;vertical-align:top}.ptv-btn.ptv-color.ptv-focus{outline:.35vw solid #fff!important;outline-offset:.2vw!important}',
+    '.ptv-dots{display:flex;margin-bottom:2vw}.ptv-dots span{width:4vw;height:5vw;line-height:5vw;margin:0 .5vw;border-radius:.6vw;background:rgba(255,255,255,.14);text-align:center;font-size:2vw}.ptv-pad{width:30vw;display:grid;grid-template-columns:repeat(3,1fr);grid-gap:.9vw}.ptv-pad .ptv-btn{margin:0;padding:.9vw 0;text-align:center}',
+    '.ptv-src{position:absolute;left:.4vw;top:.4vw;background:rgba(0,0,0,.8);border-radius:.3vw;padding:.1vw .5vw;font-size:1.05vw;font-weight:600}.ptv-src:before{content:"";display:inline-block;width:.7vw;height:.7vw;border-radius:50%;margin-right:.4vw;background:#c98500}.ptv-src.w:before{background:#3987e5}',
+    '.ptv-share{text-align:center;margin-bottom:.8vw}.ptv-share b{font-size:4vw;line-height:1.1;margin-right:1vw}.ptv-share span{color:#c9ced8}.ptv-stats{display:flex;flex-wrap:wrap;justify-content:center;width:100%}.ptv-chart{width:46vw;font-size:1.3vw}.ptv-missing{width:28vw;margin-left:4vw;font-size:1.3vw;color:#c9ced8}.ptv-missing b{display:block;color:#fff;margin-bottom:.5vw}.ptv-missing div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+    '.ptv-legend{display:flex;align-items:center;margin-bottom:1vw;color:#c9ced8}.ptv-legend i{width:1vw;height:1vw;border-radius:.25vw;margin-right:.6vw}.ptv-legend span{margin-right:2vw}.ptv-legend .w,.ptv-seg.w{background:#3987e5}.ptv-legend .p,.ptv-seg.p{background:#c98500}',
+    '.ptv-month{display:flex;align-items:center;margin-bottom:.7vw}.ptv-month>span{width:8vw;color:#c9ced8}.ptv-month>span:last-child{width:6vw;padding-left:1vw;color:#fff}.ptv-month>div{flex:1;display:flex}.ptv-seg{height:1.5vw}.ptv-seg:last-child{border-radius:0 .3vw .3vw 0}.ptv-seg+.ptv-seg{border-left:.15vw solid #0b0d12}',
+    '#ptv-who .ptv-wide{width:100%;padding-bottom:3vw}#ptv-who .ptv-tools input{margin:0 .5vw 1vw}',
     '.ptv-on{box-shadow:inset 0 -.3vw 0 #ffb52e}'
   ].join('\n');
 
@@ -163,12 +219,12 @@
 
   function load(key) {
     try {
-      var value = JSON.parse(localStorage.getItem(key));
+      var value = JSON.parse(localStorage.getItem(PERSONAL.indexOf(key) < 0 ? key : own(key)));
       return Array.isArray(value) ? value : [];
     } catch (e) { return []; }
   }
   function store(key, value) {
-    try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* plné úložiště */ }
+    try { localStorage.setItem(PERSONAL.indexOf(key) < 0 ? key : own(key), JSON.stringify(value)); } catch (e) { /* plné úložiště */ }
   }
   function session(key, value) {
     try {
@@ -193,6 +249,7 @@
     var list = load(LOG_KEY);
     list.push(stamp + '  ' + text);
     store(LOG_KEY, list.slice(-100));
+    if (load(PAIR_KEY)[0]) store(LOG_COPY, load(LOG_COPY).concat(stamp + '  ' + text).slice(-150));
     if (!logTimer) logTimer = setTimeout(sendLog, 1000);
   }
 
@@ -289,7 +346,7 @@
   }
 
   function scope() {
-    return openDialog() || $('#ptv-menu') || (mode === 'app' ? $('#ptv-family') || $('#ptv-app') : document.body);
+    return openDialog() || $('#ptv-menu') || $('#ptv-who') || (mode === 'app' ? $('#ptv-family') || $('#ptv-filter') || $('#ptv-app') : document.body);
   }
 
   function candidates() {
@@ -301,7 +358,8 @@
     current = node || null;
     if (!node) return;
     node.classList.add('ptv-focus');
-    if (node.scrollIntoView && !(node.closest && node.closest('#ptv-head,#ptv-menu,#ptv-exitweb'))) {
+    if (node.__show) node.__show();
+    if (node.scrollIntoView && !(node.closest && node.closest('#ptv-head,#ptv-menu,#ptv-exitweb,.ptv-pad'))) {
       node.scrollIntoView({ block: 'center', inline: 'center' });
       // U výběru kvality je vidět film celý od začátku.
       if (node.closest && node.closest('.ptv-opts')) $('#ptv-body').scrollTop = 0;
@@ -324,6 +382,7 @@
       leftAt = null;
       if (document.contains(target)) { setFocus(target); return; }
     }
+    if (key === KEY.DOWN && current.__down) { setFocus(current.__down); return; }
     var a = current.getBoundingClientRect();
     var horizontal = key === KEY.LEFT || key === KEY.RIGHT;
     var sign = key === KEY.RIGHT || key === KEY.DOWN ? 1 : -1;
@@ -357,14 +416,797 @@
     else current.click();
   }
 
+  /* ---------- profily ---------- */
+
+  // Profily jsou zatím uložené v tomto zařízení. První profil používá původní historii bez přípony.
+  var COLORS = ['#ffb52e', '#7cb7ff', '#8fe0a8', '#f39ab5', '#c3a6ff', '#ff9a76'];
+  var AGES = [7, 12, 15, 17];
+  // 17 = vše kromě 18+. Jediná volba, která ukáže i tituly bez hodnocení.
+  function ageName(a) { return a === 17 ? 'vše kromě 18+' : 'do ' + a + ' let'; }
+  var UNSURE = 99; // hodnocení se nepodařilo ověřit, titul zůstane skrytý
+
+  function profiles() {
+    var list = load(PROFILES_KEY).filter(function (p) { return p && p.id && p.name; });
+    return list.length ? list : [{ id: 'p1', name: 'Já', kid: 0, color: COLORS[0] }];
+  }
+  function profile() {
+    var list = profiles(), id = session(PROFILE_KEY);
+    return list.filter(function (p) { return p.id === id; })[0] || list[0];
+  }
+  // Věková hranice dětského profilu, u dospělého 0.
+  function kid() { return profile().kid || 0; }
+  function mustChoose() {
+    var list = profiles(), id = session(PROFILE_KEY);
+    return list.length > 1 && !list.some(function (p) { return p.id === id; });
+  }
+
+  // Osobní údaje má každý profil zvlášť.
+  function own(key, id) {
+    id = id || (PERSONAL.indexOf(key) >= 0 ? profile().id : 'p1');
+    return id === 'p1' ? key : key + '@' + id;
+  }
+
+  function enter(p) {
+    var first = mode !== 'app' || !$('#ptv-app');
+    session(PROFILE_KEY, p.id);
+    [WANT_KEY, GROUP_KEY, SERIES_KEY, WS_FOUND, WEB_KEY, FILTER_KEY, RESCUE_KEY, 'ptv-last'].forEach(function (k) { session(k, null); });
+    note('profil: ' + (p.kid ? 'dětský' : 'dospělý'));
+    closeWho();
+    if (first) route(); else visit('/');
+  }
+
+  function closeWho() {
+    var who = $('#ptv-who');
+    if (who) who.parentNode.removeChild(who);
+    setFocus(null);
+  }
+
+  // Vymění obrazovku profilů. back = kam vede tlačítko Zpět.
+  function whoScreen(title, nodes, back) {
+    closeWho();
+    mode = 'app';
+    document.documentElement.classList.add('ptv-lock');
+    var view = el('div', { id: 'ptv-who' }, [el('h1', { text: title })].concat(nodes));
+    view.__back = back;
+    document.body.appendChild(view);
+    ensureFocus();
+    return view;
+  }
+
+  // Obrázky kreslí aplikace sama, aby vypadaly všude stejně.
+  var FACES = (function () {
+    var D = '#14161d', M = '#2c3142', W = '#eef0f5', SKIN = '#e3ad86', RED = '#d8343f', GOLD = '#e8b04a';
+    function round(x, y, r, c) { return '<circle cx="' + x + '" cy="' + y + '" r="' + r + '" fill="' + c + '"/>'; }
+    function shape(d, c) { return '<path d="' + d + '" fill="' + c + '"/>'; }
+    function line(d, c, w) { return '<path d="' + d + '" fill="none" stroke="' + (c || D) + '" stroke-width="' + (w || 3) + '" stroke-linecap="round" stroke-linejoin="round"/>'; }
+    function body(c) { return shape('M6 100q3-22 27-27h34q24 5 27 27z', c); }
+    var face = shape('M30 38h40v20q-2 20-20 24-18-4-20-24z', SKIN), neck = shape('M41 70h18v14H41z', '#c98f69');
+    var shades = shape('M28 44h44l-3 10q-2 5-8 5-6 0-9-9h-4q-3 9-9 9-6 0-8-5z', D) + line('M34 48l5 5M57 48l5 5', '#6b7389', 2);
+    return {
+      ninja: ['Ninja', shape('M72 34l22-8-8 11 10 7-24-2z', RED) + body(D) + shape('M50 12c21 0 29 15 29 33S68 82 50 82 21 63 21 45s8-33 29-33z', M) + shape('M24 41q26-7 52 0 1 9-3 15-23-5-46 0-4-6-3-15z', SKIN) + shape('M31 45l14 5q-8 6-14-5zM69 45l-14 5q8 6 14-5z', D) + shape('M22 30q28-9 56 0l1 9q-29-8-58 0z', RED)],
+      vlk: ['Vlk', shape('M17 8l25 23-22 22zM83 8L58 31l22 22z', '#4d566b') + shape('M23 20l12 13-11 10zM77 20L65 33l11 10z', D) + shape('M50 24l26 12 10 24-16 8-20 26-20-26-16-8 10-24z', '#6f7a92') + shape('M14 60l24-4 12 18 12-18 24 4-16 8-20 26-20-26z', '#dfe3ec') + shape('M50 24l9 24-9 26-9-26z', '#8e99b0') + shape('M27 46l16 7-4 4q-8 0-12-11zM73 46l-16 7 4 4q8 0 12-11z', '#ffc93c') + shape('M43 76h14l-7 9z', D)],
+      panter: ['Panter', shape('M18 14l24 12-22 24zM82 14L58 26l22 24z', D) + shape('M50 20c24 0 34 16 34 34 0 16-14 32-34 36C30 86 16 70 16 54c0-18 10-34 34-34z', '#1d202b') + shape('M50 60l15 8q-3 14-15 18-12-4-15-18z', '#343a4d') + shape('M24 46q12-3 20 9-15 4-20-9zM76 46q-12-3-20 9 15 4 20-9z', '#9be15d') + shape('M36 47l2 9-4-3zM64 47l-2 9 4-3z', D) + shape('M43 62h14l-7 8z', '#0a0b10') + line('M50 70v5M50 75q-5 5-10 2M50 75q5 5 10 2', '#8993ab', 2) + line('M32 68L12 64M32 73l-18 4M68 68l20-4M68 73l18 4', '#8993ab', 1.5)],
+      lebka: ['Lebka', shape('M50 10c-24 0-36 15-36 34 0 13 6 20 14 24v14q0 7 7 7h30q7 0 7-7V68c8-4 14-11 14-24 0-19-12-34-36-34z', W) + shape('M24 46q2-10 13-9 9 1 9 9-1 11-11 12-11 0-11-12zM76 46q-2-10-13-9-9 1-9 9 1 11 11 12 11 0 11-12z', D) + round(35, 48, 3, RED) + round(65, 48, 3, RED) + shape('M50 56l6 12h-12z', D) + line('M37 75v13M46 75v13M54 75v13M63 75v13M32 75h36', D, 2.5)],
+      astronaut: ['Astronaut', body(W) + shape('M30 76h40v8H30z', '#f07a2b') + round(50, 46, 35, W) + round(50, 46, 35, 'none') + shape('M50 20c20 0 28 11 28 26S68 71 50 71 22 61 22 46s8-26 28-26z', '#1b2440') + shape('M22 46c0 15 10 25 28 25s28-10 28-25q-12 12-28 10T22 46z', '#3e63c9') + line('M32 38q4-9 14-10', '#fff', 4) + round(63, 36, 1.6, '#fff') + round(56, 43, 1.1, '#fff') + round(68, 45, 1.1, '#fff')],
+      samuraj: ['Samuraj', body('#3a1519') + shape('M20 46L8 74l20 6 4-26zM80 46l12 28-20 6-4-26z', '#8f1f29') + face + shape('M28 56q22 8 44 0l-4 20q-18 18-36 0z', '#6d1720') + line('M38 68q12-6 24 0M40 75h20', W, 2.5) + shape('M33 48l13 4q-8 5-13-4zM67 48l-13 4q8 5 13-4z', D) + shape('M50 16q32 2 34 30-34-12-68 0 2-28 34-30z', D) + shape('M16 46q34-12 68 0l2 5q-36-11-72 0z', RED) + shape('M50 32C34 30 24 20 24 4q10 18 26 18T76 4q0 16-10 23-7 5-16 5z', GOLD) + round(50, 29, 5, RED)],
+      rytir: ['Rytíř', shape('M50 20Q52 0 78 4q16 4 16 22-10-12-22-8-12 4-16 12z', RED) + body('#59627a') + shape('M50 14c20 0 29 12 29 30v22q-8 16-29 24-21-8-29-24V44c0-18 9-30 29-30z', '#a9b3c8') + shape('M50 14c20 0 29 12 29 30v22q-8 16-29 24z', '#8591ab') + shape('M24 42h22v8H25zM54 42h22l-1 8H54z', D) + shape('M47 30h6v56l-3 2-3-2z', GOLD) + line('M32 62v8M39 64v9M61 64v9M68 62v8', D, 3)],
+      detektiv: ['Detektiv', body('#7a6147') + shape('M28 72l22 28L26 84zM72 72L50 100l24-16z', '#a08463') + neck + face + shape('M30 38h40v14q-20 6-40 0z', '#8c5f44') + round(41, 48, 2.6, W) + round(59, 48, 2.6, W) + line('M43 68q8 4 15-1') + shape('M30 32q2-22 12-22 5 0 8 4 3-4 8-4 10 0 12 22z', M) + shape('M29 27h42l2 9H27z', RED) + shape('M8 40q16-9 42-9t42 9q-16 7-42 7T8 40z', D)],
+      upir: ['Upír', shape('M8 100L14 56l20 20h32l20-20 6 44z', D) + shape('M17 66l19 14 14 20H20zM83 66L64 80 50 100h30z', '#a3182a') + shape('M28 34h44v26q-4 20-22 27-18-7-22-27z', '#dfe3ea') + shape('M24 52q-4-40 26-40t26 40l-6-14q-10 0-20 12-10-12-20-12z', D) + shape('M33 51l13 4q-9 6-13-4zM67 51l-13 4q9 6 13-4z', RED) + line('M31 46l14 5M69 46l-14 5', D, 2.5) + shape('M39 70h22q-3 6-11 6t-11-6z', '#7d1020') + shape('M42 70h5l-2.5 7zM53 70h5l-2.5 7z', '#fff')],
+      kyborg: ['Kyborg', body(M) + shape('M40 72h20v14H40z', '#59627a') + shape('M50 10c19 0 27 12 27 28v22L64 80H36L23 60V38c0-16 8-28 27-28z', '#c5ccda') + shape('M50 10c19 0 27 12 27 28v22L64 80H50z', '#9aa4b9') + shape('M20 38h60l-4 15H24z', D) + line('M30 45.5h40', '#2fe3ff', 5) + line('M40 64h20M43 71h14', '#59627a', 3) + line('M50 10v16M23 60l12 4M77 60l-12 4', '#6f7a92', 2) + shape('M14 40h6v16h-6zM80 40h6v16h-6z', '#59627a')],
+      dj: ['DJ', body(D) + line('M36 78l14 14 14-14', '#2fe3ff', 3) + neck + face + shape('M30 56q5 6 12 5 8-4 16 0 7 1 12-5v4q-2 22-20 26-18-4-20-26z', '#3b2519') + line('M43 69h14', SKIN, 3) + shape('M30 30h40v12H30z', SKIN) + shape('M28 40q-2-26 22-26t22 26q-8-10-22-10t-22 10z', '#3b2519') + shades + line('M22 48q-2-40 28-40t28 40', RED, 5) + '<rect x="14" y="42" width="13" height="24" rx="6" fill="' + RED + '"/><rect x="73" y="42" width="13" height="24" rx="6" fill="' + RED + '"/>'],
+      rockerka: ['Rockerka', shape('M50 8C22 8 16 30 18 52q1 20-8 32 20 8 40 4t40-4q-9-12-8-32C84 30 78 8 50 8z', '#b0247a') + body(D) + shape('M32 74l18 24-26-10zM68 74L50 98l26-10z', M) + neck + face + shape('M26 46Q24 20 50 20q26 0 24 26-4-12-12-16-14 10-36 16z', '#d63a9a') + shades + shape('M42 68q4-3 8-1 4-2 8 1-3 6-8 6t-8-6z', RED) + line('M30 62v6M70 62v6', GOLD, 2.5)]
+    };
+  })();
+  // Dřívější zvířátka. Profilu, který je měl, zůstane obrázek.
+  var OLD_FACES = { kocka: 'panter', pes: 'vlk', medved: 'samuraj', liska: 'rockerka', kralik: 'dj', panda: 'ninja', sova: 'detektiv', tucnak: 'astronaut', robot: 'kyborg', duch: 'lebka' };
+  function drawFace(node, p) {
+    var key = OLD_FACES[p.face] || p.face;
+    if (key && FACES.hasOwnProperty(key)) node.innerHTML = '<svg viewBox="0 0 100 100" width="100%" height="100%" aria-hidden="true">' + FACES[key][1] + '</svg>';
+    if (p.photo) { node.setAttribute('data-photo', p.photo); showPhoto(node); }
+  }
+
+  // Fotku vybírá správce v mobilu. Než se stáhne, je vidět obrázek nebo písmeno.
+  function photoOf(id) {
+    return (load(PHOTOS_KEY).filter(function (x) { return x[0] === id; })[0] || [])[1] || '';
+  }
+  function showPhoto(node) {
+    var data = photoOf(node.getAttribute('data-photo'));
+    if (!data) return;
+    node.textContent = '';
+    node.style.background = 'url("' + data + '") center/cover no-repeat';
+  }
+  // Stáhne fotky, které tu chybí, a smaže ty, které už nikdo nemá.
+  function fetchPhotos() {
+    var wanted = profiles().map(function (p) { return p.photo; }).filter(Boolean), kept = load(PHOTOS_KEY), token = load(PAIR_KEY)[0];
+    var used = kept.filter(function (x) { return wanted.indexOf(x[0]) >= 0; });
+    if (used.length !== kept.length) store(PHOTOS_KEY, used);
+    wanted.filter(function (id, i) { return wanted.indexOf(id) === i && !photoOf(id); }).reduce(function (before, id) {
+      return before.then(function () { return askServer('fotka', { id: id }); }).then(function (answer) {
+        if (load(PAIR_KEY)[0] !== token || !/^data:image\/jpeg;base64,[A-Za-z0-9+\/]+=*$/.test(answer.data)) return;
+        store(PHOTOS_KEY, load(PHOTOS_KEY).filter(function (x) { return x[0] !== id; }).concat([[id, answer.data]]));
+        $all('[data-photo="' + id + '"]').forEach(showPhoto);
+        note('fotka profilu stažena');
+      });
+    }, Promise.resolve()).catch(function (e) { note('fotka profilu se nestáhla: ' + (e.code || 'bez spojení')); });
+  }
+
+  function badge(p, click) {
+    var face = el('span', { 'class': 'ptv-face', text: p.id ? p.name.charAt(0).toUpperCase() : '+' });
+    if (p.color) { face.style.background = p.color; face.style.color = '#111'; }
+    drawFace(face, p);
+    return el('button', { 'class': 'ptv-person', onclick: click }, [
+      face, el('b', { text: p.name }), el('span', { text: p.kid ? ageName(p.kid) : '' })
+    ]);
+  }
+
+  function leaveWho() {
+    if (mustChoose()) { askExit(); return; }
+    closeWho();
+    if ($('#ptv-app')) ensureFocus(); else route();
+  }
+
+  // Z dětského profilu se k dospělým dostane jen ten, kdo zná PIN.
+  function openWho() {
+    var list = profiles(), now = mustChoose() ? null : profile();
+    var people = list.map(function (p) {
+      return badge(p, function () {
+        if (now && p.id === now.id) leaveWho();
+        else if (p.kid) enter(p);
+        else withPin(function () { enter(p); });
+      });
+    });
+    people.push(badge({ name: 'Přidat' }, function () { withPin(function () { editProfile(null); }); }));
+    whoScreen('Kdo se dívá?', [
+      el('div', { 'class': 'ptv-people' }, people),
+      el('div', { 'class': 'ptv-tools' }, [
+        el('button', { 'class': 'ptv-btn', text: 'Upravit profily', onclick: function () { withPin(manage); } }),
+        el('button', { 'class': 'ptv-btn', text: hasPin() ? 'Změnit nebo zrušit PIN' : 'Nastavit rodičovský PIN', onclick: function () { withPin(pinSettings); } })
+      ])
+    ], leaveWho);
+    if (now) setFocus(people[list.map(function (p) { return p.id; }).indexOf(now.id)]);
+  }
+
+  function manage() {
+    whoScreen('Který profil upravit?', [
+      el('div', { 'class': 'ptv-people' }, profiles().map(function (p) { return badge(p, function () { editProfile(p); }); })),
+      el('div', { 'class': 'ptv-tools' }, [el('button', { 'class': 'ptv-btn', text: 'Zpět', onclick: openWho })])
+    ], openWho);
+  }
+
+  function editProfile(p) {
+    var list = profiles(), first = p && p.id === list[0].id;
+    var draft = p ? { id: p.id, name: p.name, kid: p.kid, color: p.color, face: OLD_FACES[p.face] || p.face || '', photo: p.photo || '', m: p.m || 0 }
+      : { id: 'p' + Date.now().toString(36), name: '', kid: 0, color: COLORS.filter(function (c) { return !list.some(function (x) { return x.color === c; }); })[0] || COLORS[0] };
+    var back = p ? manage : openWho, photo = draft.photo;
+    var input = el('input', { id: 'ptv-name', type: 'text', maxlength: '20', placeholder: 'Jméno nebo přezdívka', autocomplete: 'off' });
+    input.value = draft.name;
+    var form = el('div', { 'class': 'ptv-form' }), say = el('div', { 'class': 'ptv-hint' });
+    var view = whoScreen(p ? 'Upravit profil' : 'Nový profil', [form, say], back);
+    draw();
+    setFocus(input);
+
+    function line(label, nodes) { form.appendChild(el('div', { 'class': 'ptv-row' }, [el('span', { text: label })].concat(nodes))); }
+    function choice(text, on, set) {
+      var b = el('button', { 'class': 'ptv-btn' + (on ? ' ptv-on' : ''), text: text, 'data-keep': text, onclick: function () { set(); draw(text); } });
+      return b;
+    }
+    function draw(keep) {
+      form.textContent = '';
+      line('Jméno', [input]);
+      // První profil zůstává dospělý, jinak by neměl kdo profily spravovat.
+      if (!first) line('Pro koho', [
+        choice('Dospělý', !draft.kid, function () { draft.kid = 0; }),
+        choice('Dítě', !!draft.kid, function () { draft.kid = draft.kid || AGES[0]; })
+      ]);
+      if (draft.kid) line('Filmy', AGES.map(function (a) { return choice(a === 17 ? 'Vše kromě 18+' : ageName(a), draft.kid === a, function () { draft.kid = a; }); }));
+      line('Obrázek', (photo ? ['*'] : []).concat('', Object.keys(FACES)).map(function (id) {
+        var mine = id === '*', name = mine ? 'Fotka' : id ? FACES[id][0] : 'Písmeno';
+        var b = choice(name, mine ? !!draft.photo : !draft.photo && draft.face === id, function () { draft.photo = mine ? photo : ''; if (!mine) draft.face = id; });
+        b.className += ' ptv-color ptv-pick';
+        b.textContent = id ? '' : 'A';
+        b.setAttribute('aria-label', name);
+        b.style.background = draft.color;
+        drawFace(b, mine ? { photo: photo } : { face: id });
+        return b;
+      }));
+      line('Barva', COLORS.map(function (c, i) {
+        var b = choice('Barva ' + (i + 1), draft.color === c, function () { draft.color = c; });
+        b.className += ' ptv-color';
+        b.textContent = draft.color === c ? '✓' : '';
+        b.setAttribute('aria-label', 'Barva ' + (i + 1));
+        b.style.background = c;
+        return b;
+      }));
+      line('', [
+        el('button', { 'class': 'ptv-btn', text: p ? 'Uložit' : 'Vytvořit', onclick: save }),
+        el('button', { 'class': 'ptv-btn', text: 'Zpět', onclick: back }),
+        p && !first ? el('button', { 'class': 'ptv-btn', text: 'Smazat profil', onclick: remove }) : null
+      ].filter(Boolean));
+      // Šipka dolů vede na vybranou hodnotu dalšího řádku, nakonec na uložení.
+      $all('.ptv-row', form).forEach(function (row, i, rows) {
+        if (rows[i + 1]) $all('input,button', row).forEach(function (n) { n.__down = $('.ptv-on', rows[i + 1]) || $('button', rows[i + 1]); });
+      });
+      say.textContent = draft.kid === 17 ? 'Dítě najde i horory a drsné filmy. Skryté zůstanou filmy s hodnocením 18+, videa poznaná podle názvu a sekce 18+.' : draft.kid ? 'Dítě uvidí jen filmy a seriály, u kterých aplikace zná věkové hodnocení. Ostatní zůstanou skryté.' : photo ? '' : 'Vlastní fotku přidá správce v mobilu.';
+      if (keep) setFocus($('[data-keep="' + keep + '"]', view));
+    }
+    function save() {
+      draft.name = input.value.replace(/\s+/g, ' ').trim();
+      if (!draft.name) { say.textContent = 'Napište prosím jméno.'; setFocus(input); return; }
+      draft.m = Math.max(Date.now(), draft.m + 1 || 0);
+      store(PROFILES_KEY, p ? list.map(function (x) { return x.id === p.id ? draft : x; }) : list.concat(draft));
+      // Hned po založení zůstává vybraný ten, kdo profil založil.
+      if (!p && list.length === 1) session(PROFILE_KEY, list[0].id);
+      note(p ? 'profil upraven' : 'profil založen');
+      syncSoon();
+      if (draft.kid && !hasPin()) offerPin(); else openWho();
+    }
+    function remove() {
+      openMenu([['', [['Nechat', function () {}], ['Smazat', function () {
+        store(PROFILES_KEY, list.filter(function (x) { return x.id !== p.id; }));
+        PERSONAL.forEach(function (k) { try { localStorage.removeItem(own(k, p.id)); } catch (e) { /* nedostupné úložiště */ } });
+        store(REMOVED_KEY, paired() ? load(REMOVED_KEY).concat([[p.id, Math.max(Date.now(), (p.m || 0) + 1)]]) : []);
+        note('profil smazán');
+        syncSoon();
+        // Kdo smazal profil, ve kterém byl, si vybere jiný.
+        if (session(PROFILE_KEY) === p.id) {
+          session(PROFILE_KEY, null);
+          var app = $('#ptv-app');
+          if (app) app.parentNode.removeChild(app);
+        }
+        openWho();
+      }]]]]);
+      var menu = $('#ptv-menu');
+      menu.insertBefore(el('div', { 'class': 'ptv-say', text: 'Smazat profil ' + p.name + ' i s jeho historií? Nejde to vrátit.' }), menu.firstChild);
+    }
+  }
+
+  /* ---------- rodičovský PIN ---------- */
+
+  function hasPin() { return !!load(PIN_KEY)[1]; }
+
+  function pinHash(salt, pin) {
+    return crypto.subtle.digest('SHA-256', new TextEncoder().encode(salt + ':' + pin)).then(function (bytes) {
+      return Array.prototype.map.call(new Uint8Array(bytes), function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+    });
+  }
+
+  function withPin(done, back) {
+    if (!hasPin()) { done(); return; }
+    askPin('Zadejte rodičovský PIN', '', function (pin, retry) {
+      var saved = load(PIN_KEY), wrong = load(PIN_WRONG);
+      var wait = Math.ceil(((wrong[1] || 0) - Date.now()) / 1000);
+      if (wait > 0) { retry('Moc pokusů. Zkuste to znovu za ' + Math.min(wait, 60) + ' s.'); return; }
+      pinHash(saved[0], pin).then(function (hash) {
+        if (hash === saved[1]) { store(PIN_WRONG, []); done(); return; }
+        var count = (wrong[0] || 0) + 1;
+        store(PIN_WRONG, count >= 5 ? [0, Date.now() + 60000] : [count, 0]);
+        retry(count >= 5 ? 'Moc pokusů. Zkuste to znovu za minutu.' : 'PIN nesouhlasí, zkuste to znovu.');
+      });
+    }, back);
+  }
+
+  // after = kam po nastavení i po návratu, jinak na výběr profilu
+  function newPin(after) {
+    after = typeof after === 'function' ? after : openWho;
+    askPin('Zvolte rodičovský PIN', 'Čtyři číslice. Nepoužívejte PIN ke kartě.', function (pin) {
+      askPin('Zadejte PIN ještě jednou', '', function (again) {
+        if (again !== pin) { newPin(after); $('#ptv-who .ptv-hint').textContent = 'PINy se lišily, zvolte ho prosím znovu.'; return; }
+        var salt = Math.random().toString(36).slice(2) + Date.now().toString(36);
+        pinHash(salt, pin).then(function (hash) {
+          store(PIN_KEY, [salt, hash]);
+          store(PIN_WRONG, []);
+          note('rodičovský PIN nastaven');
+          after();
+        });
+      }, after);
+    }, after);
+  }
+
+  function pinSettings() {
+    if (!hasPin()) { newPin(); return; }
+    whoScreen('Rodičovský PIN', [el('div', { 'class': 'ptv-tools' }, [
+      el('button', { 'class': 'ptv-btn', text: 'Změnit PIN', onclick: newPin }),
+      el('button', { 'class': 'ptv-btn', text: 'Zrušit PIN', onclick: function () { store(PIN_KEY, []); note('rodičovský PIN zrušen'); openWho(); } }),
+      el('button', { 'class': 'ptv-btn', text: 'Zpět', onclick: openWho })
+    ])], openWho);
+  }
+
+  function offerPin() {
+    whoScreen('Chcete nastavit rodičovský PIN?', [
+      el('div', { 'class': 'ptv-hint', text: 'Bez PINu může dítě kdykoli přejít do dospělého profilu.' }),
+      el('div', { 'class': 'ptv-tools' }, [
+        el('button', { 'class': 'ptv-btn', text: 'Nastavit PIN', onclick: newPin }),
+        el('button', { 'class': 'ptv-btn', text: 'Teď ne', onclick: openWho })
+      ])
+    ], openWho);
+  }
+
+  // Číslice jdou zadat tlačítky na obrazovce i číslicemi na ovladači.
+  function askPin(title, hint, done, back) {
+    back = back || openWho;
+    var typed = '', dots = el('div', { 'class': 'ptv-dots' }), say = el('div', { 'class': 'ptv-hint', text: hint });
+    var keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'Smazat', '0', 'Zpět'].map(function (k) {
+      return el('button', { 'class': 'ptv-btn', text: k, onclick: function () {
+        if (k === 'Zpět') back();
+        else if (k === 'Smazat') { typed = typed.slice(0, -1); draw(); }
+        else digit(k);
+      } });
+    });
+    var view = whoScreen(title, [say, dots, el('div', { 'class': 'ptv-pad' }, keys)], back);
+    view.__digit = digit;
+    draw();
+    function draw() {
+      dots.textContent = '';
+      for (var i = 0; i < 4; i++) dots.appendChild(el('span', { text: i < typed.length ? '●' : '' }));
+    }
+    function digit(d) {
+      if (typed.length >= 4) return;
+      typed += d;
+      draw();
+      if (typed.length === 4) done(typed, function (text) { typed = ''; say.textContent = text; draw(); });
+    }
+  }
+
+  /* ---------- dětský režim ---------- */
+
+  // Věk podle hodnocení jednotlivých zemí. Co se nedá přečíst, se bere jako neznámé.
+  var RATING = { U: 0, G: 0, PG: 8, 'PG-13': 13, R: 17, 'NC-17': 18, 'TV-Y': 0, 'TV-Y7': 7, 'TV-G': 0, 'TV-PG': 10, 'TV-14': 14, 'TV-MA': 18 };
+  var ages = {}; // titul -> věk, -1 = neznámý
+
+  function ratingAge(text) {
+    text = String(text || '').trim().toUpperCase();
+    if (RATING.hasOwnProperty(text)) return RATING[text];
+    var n = /^(\d{1,2})(?:\D|$)/.exec(text);
+    return n ? +n[1] : -1;
+  }
+
+  // Platí nejpřísnější z českého, slovenského a německého hodnocení, teprve pak britské nebo americké.
+  function readAge(m) {
+    var by = {};
+    ((m.release_dates || m.content_ratings || {}).results || []).forEach(function (c) {
+      (c.release_dates || [{ certification: c.rating }]).forEach(function (r) {
+        by[c.iso_3166_1] = Math.max(by[c.iso_3166_1] === undefined ? -1 : by[c.iso_3166_1], ratingAge(r.certification));
+      });
+    });
+    function top(list) { return Math.max.apply(null, list.map(function (c) { return by[c] === undefined ? -1 : by[c]; })); }
+    if (m.adult) return 18;
+    var near = top(['CZ', 'SK', 'DE']);
+    if (near >= 0) return near;
+    return by.GB >= 0 ? by.GB : top(['US']);
+  }
+
+  function ageById(type, id) {
+    return remembered(type + ':' + id, function () {
+      return tmdb(type + '/' + id, { append_to_response: type === 'tv' ? 'content_ratings' : 'release_dates' }).then(readAge);
+    });
+  }
+
+  function ageKey(info) { return (info.season ? 's' : 'f') + '|' + info.key + '|' + (info.season ? '' : info.year); }
+
+  function remembered(key, ask) {
+    var known = load(AGE_KEY).filter(function (x) { return x[0] === key && (x[1] >= 0 || Date.now() - x[2] < 6048e5); })[0];
+    if (known) { ages[key] = known[1]; return Promise.resolve(known[1]); }
+    return ask().then(function (age) {
+      ages[key] = age;
+      store(AGE_KEY, [[key, age, Date.now()]].concat(load(AGE_KEY).filter(function (x) { return x[0] !== key; })).slice(0, 400));
+      return age;
+    }).catch(function (e) {
+      if (e.message !== '404') note('CHYBA věkového hodnocení: ' + e.message);
+      return UNSURE; // příště se zkusí znovu
+    });
+  }
+
+  // Titul musí sedět přesně. Když se stejně jmenuje víc známých filmů, rozhoduje ten nejpřísnější.
+  function ageOf(info) {
+    var type = info.season ? 'tv' : 'movie';
+    return remembered(ageKey(info), function () {
+      return tmdb('search/' + type, info.season ? { query: info.title } : { query: info.title, year: info.year }).then(function (found) {
+        var same = (found.results || []).filter(function (m) {
+          var year = +(m.release_date || m.first_air_date || '').slice(0, 4) || 0;
+          return (info.season || !info.year || !year || Math.abs(year - info.year) <= 1) && [m.title, m.name, m.original_title, m.original_name].some(function (n) { return n && parseName(n).key === info.key; });
+        });
+        same = same.filter(function (m, i) { return !i || m.vote_count >= 20; }).slice(0, 3);
+        if (!same.length) return -1;
+        return Promise.all(same.map(function (m) { return ageById(type, m.id); })).then(function (list) {
+          var top = Math.max.apply(null, list);
+          if (top === UNSURE) throw new Error('neověřeno');
+          return top < 18 && list.some(function (a) { return a < 0; }) ? -1 : top;
+        });
+      });
+    });
+  }
+
+  function suits(age) { return kid() === 17 ? age < 18 : age >= 0 && age <= kid(); }
+
+  function kidPass(item) {
+    if (!kid()) return true;
+    var info = parseName(item.t || '');
+    return !!info.key && suits(ages.hasOwnProperty(ageKey(info)) ? ages[ageKey(info)] : UNSURE);
+  }
+
+  // Zjistí věk u všech titulů v seznamu. U dospělého profilu se na nic neptá.
+  function kidCheck(items) {
+    if (!kid()) return Promise.resolve(items);
+    var seen = {}, titles = items.map(function (f) { return parseName(f.t || ''); }).filter(function (i) {
+      var k = ageKey(i);
+      if (!i.key || seen[k]) return false;
+      return seen[k] = true;
+    }).slice(0, 24);
+    return Promise.all(titles.map(ageOf)).then(function () { return items; });
+  }
+
+  function watchedLine(lines, watched, title) {
+    addLine(lines, title, oncePerShow(watched, function (h) { return parseName(h.title); }).slice(0, 12).map(function (h) {
+      var info = parseName(h.title);
+      var c = card({ url: h.url, file: h.title, title: info.season ? info.title + ' S' + two(info.season) + 'E' + two(info.episode) : info.title || h.title, img: h.img, left: h.pos ? time(h.pos) + ' / ' + time(h.dur) : '', src: sourceName(h.url), progress: h.pos ? Math.round(h.pos / h.dur * 100) : 0 });
+      // Rozkoukaný film z vypnutého Přehraj.to se vyhledá na Webshare.
+      if (noSite() && !isWs(h.url)) {
+        c.setAttribute('data-film', h.url);
+        c.onclick = function (e) { e.preventDefault(); openFilm({ title: info.season ? info.title + ' S' + two(info.season) + 'E' + two(info.episode) : info.title || h.title, year: info.season ? 0 : info.year }); };
+      }
+      if (hasTmdb()) findInfo(info).then(function (i) { if (i && i.back) $('.ptv-img', c).style.backgroundImage = 'url("' + i.back + '")'; });
+      return c;
+    }));
+  }
+
+  // Co profil viděl a už to nemá mezi rozkoukanými.
+  function seenBefore() {
+    var going = load(HISTORY_KEY).map(function (h) { return h.url; });
+    return load(SEEN_KEY).filter(function (h) { return going.indexOf(h.url) < 0; });
+  }
+
+  function buildKidHome(body) {
+    var limit = kid(), mine = el('div', {}), rest = el('div', {}), wait = el('div', { 'class': 'ptv-hint', text: 'Vybírám filmy a seriály…' });
+    var tips = el('div', {});
+    [mine, tips, rest, wait].forEach(function (n) { body.appendChild(n); });
+    function named(list) { return list.map(function (h) { return { t: h.title }; }); }
+    function passed(list) { return list.filter(function (h) { return kidPass({ t: h.title }); }); }
+    function focusFirst() {
+      if (!document.contains(body) || current !== body.__firstFocus || !isTextInput(current)) return;
+      var c = $('.ptv-card', body);
+      if (c) { setFocus(c); body.scrollTop = 0; }
+    }
+    var watched = load(HISTORY_KEY), seen = seenBefore().slice(0, 12);
+    kidCheck(named(watched.concat(seen))).then(function () {
+      if (!document.contains(body)) return;
+      if (passed(watched).length) watchedLine(mine, passed(watched), 'Pokračovat ve sledování');
+      if (passed(seen).length) watchedLine(mine, passed(seen), 'Podívat se znovu');
+      tipsLine(tips);
+      focusFirst();
+    });
+    var small = limit <= 7 ? '6' : '12';
+    var plans = [[limit === 17 ? 'Rodinné filmy' : 'Filmy do ' + limit + ' let', 'discover/movie', { certification_country: 'DE', 'certification.lte': small, with_genres: limit <= 7 ? '16' : '10751' }]];
+    if (limit <= 7) plans.push(['Rodinné filmy', 'discover/movie', { certification_country: 'DE', 'certification.lte': small, with_genres: '10751' }]);
+    else plans.push(['Dobrodružné filmy', 'discover/movie', { certification_country: 'DE', 'certification.lte': small, with_genres: '12' }]);
+    plans.push(['Seriály pro děti', 'discover/tv', { with_genres: '10762' }]);
+    if (limit === 17) plans.unshift(['Oblíbené filmy tento týden', 'trending/movie/week', {}]);
+    var shown = {};
+    Promise.all(plans.map(function (plan) {
+      return tmdb(plan[1], plan[2]).then(function (data) {
+        var list = (data.results || []).filter(function (m) { return m.poster_path && /[a-z]/i.test(m.title || m.name || ''); }).slice(0, 18);
+        return Promise.all(list.map(function (m) { return ageById(plan[1] === 'discover/tv' ? 'tv' : 'movie', m.id); })).then(function (found) {
+          return list.filter(function (m, i) { return suits(found[i]); }).map(tmdbItem);
+        });
+      }).catch(function (e) { note('CHYBA dětského výběru: ' + e.message); return []; });
+    })).then(function (rows) {
+      if (!document.contains(body)) return;
+      rows.forEach(function (films, i) {
+        films = films.filter(function (f) { var k = (f.tv ? 's' : 'f') + f.id, old = shown[k]; shown[k] = 1; return !old; });
+        if (films.length) addLine(rest, plans[i][0], films.map(filmCard));
+      });
+      if (rest.firstChild) body.removeChild(wait); else wait.textContent = 'Výběr pro děti se teď nepodařilo načíst. Zkuste to prosím za chvíli.';
+      focusFirst();
+      restoreFocus($all('.ptv-card', rest));
+    });
+  }
+
+  /* ---------- odkud se přehrává ---------- */
+
+  // Správce může Přehraj.to vypnout. Bez platného předplatného Webshare vypnutí neplatí, jinak by nebylo co hledat.
+  function noSite() { return !!load(OFF_KEY)[0] && wsState() === 'vip'; }
+
+  function sourceName(url) { return isWs(url) ? 'Webshare' : 'Přehraj.to'; }
+  function sourceOf(files) { var best = pickOptions(files, 0)[0]; return best ? sourceName(best.file.u) : ''; }
+
+  // Proč se bere soubor z Přehraj.to: na Webshare chybí, není tam česky, nebo si ho divák sám vybral.
+  function rememberWhy(o, i, options, title) {
+    var why = o.ws ? '' : !options.some(function (x) { return x.ws; }) ? 'chybi' : i === 0 ? 'jazyk' : 'volba';
+    session(WHY_KEY, JSON.stringify([o.file.u, why, title]));
+  }
+
+  // Zapisuje se zdroj a u chybějících filmů název. Kdo se díval, se nezapisuje.
+  function countPlay() {
+    if (wsState() !== 'vip') return;
+    var why = [];
+    try { why = JSON.parse(session(WHY_KEY)) || []; } catch (e) { /* neznámý důvod */ }
+    if (why[0] !== player.url) why = [];
+    var ws = isWs(player.url), reason = ws ? '' : why[1] || 'volba';
+    store(STATS_KEY, [[player.url, ws ? 'w' : 'p', Date.now(), reason, /chybi|jazyk/.test(reason) ? why[2] : '']]
+      .concat(load(STATS_KEY).filter(function (x) { return x[0] !== player.url; })).slice(0, 500));
+  }
+
+  var MONTHS = ['leden', 'únor', 'březen', 'duben', 'květen', 'červen', 'červenec', 'srpen', 'září', 'říjen', 'listopad', 'prosinec'];
+
+  function openStats() {
+    var now = new Date(), months = [], from = new Date(now.getFullYear(), now.getMonth() - 5, 1).getTime();
+    for (var i = 5; i >= 0; i--) {
+      var d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      months.push({ id: d.getFullYear() + '-' + d.getMonth(), name: MONTHS[d.getMonth()], w: 0, p: 0 });
+    }
+    var list = load(STATS_KEY).filter(function (x) { return x[2] >= from; });
+    list.forEach(function (x) {
+      var d = new Date(x[2]), m = months.filter(function (m) { return m.id === d.getFullYear() + '-' + d.getMonth(); })[0];
+      if (m) m[x[1]]++;
+    });
+    while (months.length > 1 && !months[0].w && !months[0].p) months.shift();
+    function count(test) { return list.filter(test).length; }
+    var ws = count(function (x) { return x[1] === 'w'; }), gone = count(function (x) { return x[3] === 'chybi'; }), foreign = count(function (x) { return x[3] === 'jazyk'; });
+    var top = Math.max.apply(null, months.map(function (m) { return m.w + m.p; })) || 1;
+    var verdict = !list.length ? 'Přehled se začne plnit, jakmile si něco pustíte.'
+      : gone + foreign ? 'Bez Přehraj.to by chybělo: ' + gone + '. Bez češtiny nebo slovenštiny by bylo: ' + foreign + '.'
+        : 'Všechno, co se zatím přehrálo, bylo i na Webshare.';
+    if (list.length && list.length < 20) verdict += ' Na rozhodnutí je to ale zatím málo filmů.';
+    if (noSite()) verdict += ' Přehraj.to je teď vypnuté.';
+
+    function bar(n, kind) { var b = el('i', { 'class': 'ptv-seg ' + kind }); b.style.width = n / top * 100 + '%'; return n ? b : null; }
+    var chart = el('div', { 'class': 'ptv-chart', role: 'img', 'aria-label': months.map(function (m) { return m.name + ': Webshare ' + m.w + ', Přehraj.to ' + m.p; }).join('; ') }, [
+      el('div', { 'class': 'ptv-legend' }, [el('i', { 'class': 'w' }), el('span', { text: 'Webshare' }), el('i', { 'class': 'p' }), el('span', { text: 'Přehraj.to' })])
+    ].concat(months.map(function (m) {
+      return el('div', { 'class': 'ptv-month' }, [
+        el('span', { text: m.name }), el('div', {}, [bar(m.w, 'w'), bar(m.p, 'p')]),
+        el('span', { text: m.w || m.p ? m.w + ' + ' + m.p : '0' })
+      ]);
+    })));
+    var names = list.filter(function (x) { return x[4]; }).map(function (x) { return x[4] + (x[3] === 'jazyk' ? ' (jen cizí jazyk)' : ''); })
+      .filter(function (n, i, all) { return all.indexOf(n) === i; });
+    var missing = names.length ? el('div', { 'class': 'ptv-missing' }, [el('b', { text: 'Co na Webshare chybělo' })].concat(names.slice(0, 8).map(function (n) { return el('div', { text: n }); }),
+      names.length > 8 ? el('div', { text: 'a další: ' + (names.length - 8) }) : null)) : null;
+
+    whoScreen('Odkud se přehrává', [
+      el('div', { 'class': 'ptv-share' }, [
+        el('b', { text: list.length ? Math.round(ws / list.length * 100) + ' %' : '–' }),
+        el('span', { text: list.length ? 'z Webshare (' + ws + ' z ' + list.length + ' filmů a dílů, nejvýš za 6 měsíců)' : 'zatím bez údajů' })
+      ]),
+      el('div', { 'class': 'ptv-hint', text: verdict }),
+      list.length ? el('div', { 'class': 'ptv-stats' }, [chart, missing]) : null,
+      el('div', { 'class': 'ptv-tools' }, [
+        el('button', { 'class': 'ptv-btn', text: load(OFF_KEY)[0] ? 'Zapnout Přehraj.to' : 'Vypnout Přehraj.to', onclick: switchSite }),
+        el('button', { 'class': 'ptv-btn', text: 'Zpět', onclick: openAccounts }),
+        list.length ? el('button', { 'class': 'ptv-btn', text: 'Vymazat přehled', onclick: function () { store(STATS_KEY, []); openStats(); } }) : null
+      ])
+    ], openAccounts);
+  }
+
+  function switchSite() {
+    var off = !load(OFF_KEY)[0];
+    function change() {
+      store(OFF_KEY, off ? [1] : []);
+      store(OFF_TIME, [Math.max(Date.now(), (load(OFF_TIME)[0] || 0) + 1)]);
+      syncSoon();
+      [SERIES_KEY, GROUP_KEY, WANT_KEY].forEach(function (k) { session(k, null); });
+      store(TIPS_KEY, []);
+      note('hledání na Přehraj.to ' + (off ? 'vypnuto' : 'zapnuto'));
+      closeWho();
+      visit('/');
+    }
+    if (!off) { change(); return; }
+    openMenu([['', [['Nechat zapnuté', function () {}], ['Vypnout', change]]]]);
+    var menu = $('#ptv-menu');
+    menu.insertBefore(el('div', { 'class': 'ptv-say', text: 'Filmy se budou hledat jen na Webshare. Kdykoli to můžete vrátit. Předplatné Přehraj.to tím nezrušíte, to se ruší na jejich webu.' }), menu.firstChild);
+  }
+
+  /* ---------- sekce 18+ ---------- */
+
+  // PIN se zadává při každém otevření. Nic odsud se neukládá do historie, přehledu ani doporučení.
+  var lastKey = Date.now();
+
+  // Přehraj.to takový obsah neoznačuje, pozná se jen podle slov v názvu. Slova, která mívají i běžné filmy, tu schválně nejsou.
+  var EXPLICIT = new RegExp('(^| )(' + [
+    'porn[a-z]*', 'eroti(ka|k|cky|cke|cka|ckych|c|ca)', 'hentai', 'milfk?[a-z]?', 'creampie', 'blowjobs?', 'handjob', 'gangbang', 'cumshots?', 'deepthroat', 'bukkake', 'anal(ni|ne)?( sex)?', 'dildo', 'masturb[a-z]*', 'squirt(ing)?', 'bdsm',
+    'mrd[ak][a-z]*', 'soulozi?', 'sukani', 'kundic?k?[a-z]?', 'kour(eni|i) (ptaka|pera)', 'nadrzen[a-z]*',
+    '(hardcore|amatersk[a-z]*|lesb[a-z]*|skupinov[a-z]*|domaci|tvrdy|oralni) sex', 'sex ?(video|tape|party)', 'sexvide[a-z]*',
+    'onlyfans', 'brazzers', 'xvideos', 'xhamster', 'youporn', 'redtube', 'bangbros', 'naughty ?america', 'reality ?kings', 'digital ?playground', 'fake ?(taxi|hub|agent)', 'czech ?(casting|streets|couples|massage|harem|wife ?swap)', 'legal ?porno', 'team ?skeet'
+  ].join('|') + ')( |$)|[a-z0-9] xxx( |$)');
+  function explicit(name) {
+    return /(^|[^\d])18 ?\+/.test(name) || EXPLICIT.test(plain(name).replace(/[^a-z0-9]+/g, ' ').trim());
+  }
+  // Co naznačuje nezletilé, se neukáže nikde, ani za PINem.
+  function banned(name) { return /(^| )(underage|preteen|pre teen|jailbait|lolit[a-z]*|nezletil[a-z]*|pthc)( |$)/.test(plain(name).replace(/[^a-z0-9]+/g, ' ')); }
+  function secret() { return !!(player.file && player.file.x) || session(SECRET_KEY) === player.url; }
+
+  function openAdult() {
+    if (kid()) return;
+    if (hasPin()) { withPin(adultScreen, leaveWho); return; }
+    whoScreen('Sekce 18+ se otevírá jen s PINem', [
+      el('div', { 'class': 'ptv-hint', text: 'PIN zatím není nastavený. Bude chránit i dospělé profily.' }),
+      el('div', { 'class': 'ptv-tools' }, [
+        el('button', { 'class': 'ptv-btn', text: 'Nastavit PIN', onclick: function () { newPin(leaveWho); } }),
+        el('button', { 'class': 'ptv-btn', text: 'Zpět', onclick: leaveWho })
+      ])
+    ], leaveWho);
+  }
+
+  function adultScreen() {
+    var input = el('input', { id: 'ptv-name', type: 'text', placeholder: 'Co hledat', autocomplete: 'off' });
+    var note18 = 'Sekce se zamkne po odchodu nebo po 10 minutách bez ovladače.';
+    var say = el('div', { 'class': 'ptv-hint', text: note18 }), seen = el('div', { 'class': 'ptv-wide' });
+    var grid = el('div', { 'class': 'ptv-grid ptv-wide' }), foot = el('div', { 'class': 'ptv-tools' }), asked = 0;
+    // Webshare neumí vypsat celou kategorii bez hledaného slova, proto se hledá slovo „video“.
+    var views = [['Nejnovější', 'recent'], ['Nejlépe hodnocené', 'rating']];
+    if (!noSite()) views.push(['Z Přehraj.to', '']);
+    var tabs = views.map(function (v) { return el('button', { 'class': 'ptv-btn', text: v[0], onclick: function () { browse(v); } }); });
+    var view = whoScreen('18+', [
+      el('div', { 'class': 'ptv-tools' }, [input, micButton(function (text) { input.value = text; find(); }), el('button', { 'class': 'ptv-btn', text: 'Hledat', onclick: find }), el('button', { 'class': 'ptv-btn', text: 'Zamknout', onclick: leaveWho })]),
+      el('div', { 'class': 'ptv-tools ptv-tabs' }, tabs), say, seen, grid, foot
+    ], leaveWho);
+    view.__adult = true;
+    input.__submit = find;
+    lastKey = Date.now();
+    drawSeen();
+    browse(views[0], true);
+
+    // Zhlédnuté zůstává jen tady za PINem, do běžné historie, přehledu ani záznamu se nedostane.
+    function remember(u, t, i) {
+      store(SECRET_SEEN, [{ u: u, t: t, i: i }].concat(load(SECRET_SEEN).filter(function (x) { return x.u !== u; })).slice(0, 18));
+    }
+    function drawSeen() {
+      seen.textContent = '';
+      var list = load(SECRET_SEEN).filter(function (x) { return isWs(x.u) || !noSite(); });
+      if (!list.length) return;
+      addLine(seen, 'Naposledy zhlédnuté', list.map(function (x) { return item(x.u, x.t, x.i, ''); })
+        .concat(el('button', { 'class': 'ptv-btn', text: 'Vymazat', onclick: function () { store(SECRET_SEEN, []); drawSeen(); setFocus(input); } })));
+    }
+    function item(u, t, i, size) {
+      var ws = isWs(u), c = card({ url: ws ? '#' : u, title: t, img: i, right: size, src: sourceName(u) });
+      c.onclick = function (e) {
+        remember(u, t, i);
+        if (!ws) { session(SECRET_KEY, c.getAttribute('href')); showCover(); return; }
+        e.preventDefault();
+        if (!seen.contains(c)) drawSeen();
+        view.style.display = 'none';
+        playWs({ u: u, t: t, i: '', x: 1 });
+      };
+      return c;
+    }
+    function find() {
+      var what = input.value.trim();
+      if (!what) { setFocus(input); return; }
+      mark(null);
+      run(what, '', true, !noSite(), true);
+    }
+    function browse(v, first) {
+      mark(v);
+      run(v[1] ? 'video' : 'porno', v[1], !!v[1], !v[1], !first);
+    }
+    function mark(v) { tabs.forEach(function (b, i) { b.className = 'ptv-btn' + (views[i] === v ? ' ptv-on' : ''); }); }
+
+    function run(what, sort, ws, site, focus) {
+      var mine = ++asked, offset = 0;
+      grid.textContent = foot.textContent = '';
+      next(focus);
+
+      function next(focus) {
+        say.textContent = 'Hledám…';
+        var found = !site || offset ? Promise.resolve([]) : fetch('/hledej/' + encodeURIComponent(what.replace(/[\/\\]+/g, ' ')), { credentials: 'same-origin' }).then(function (r) {
+          if (!r.ok) throw new Error(r.status);
+          return r.text();
+        }).then(function (html) { return readItems(new DOMParser().parseFromString(html, 'text/html'), true).filter(function (f) { return !banned(f.t); }); }).catch(function (e) { note('CHYBA hledání 18+ na Přehraj.to: ' + e.message); return []; });
+        var query = { what: what, category: 'adult', limit: 60, offset: offset };
+        if (sort) query.sort = sort;
+        Promise.all([ws ? wsApi('search', query) : null, found]).then(function (both) {
+          if (mine !== asked || !document.contains(grid)) return;
+          var all = both[0] ? $all('file', both[0]) : [], cards = all.filter(function (f) {
+            return wsText(f, 'password') !== '1' && +wsText(f, 'size') > 4e7 && /^(mkv|mp4|m4v|avi|ts|mov|webm|wmv)$/i.test(wsText(f, 'type')) && !banned(wsText(f, 'name'));
+          }).map(function (f) { return item('ws:' + wsText(f, 'ident'), wsText(f, 'name'), wsText(f, 'img'), wsSize(+wsText(f, 'size'))); })
+            .concat(both[1].map(function (f) { return item(f.u, f.t, f.i, f.s); }));
+          cards.forEach(function (c) { grid.appendChild(c); });
+          say.textContent = grid.firstChild ? note18 : 'Nic se nenašlo. Zkuste jiné slovo.';
+          foot.textContent = '';
+          offset += 60;
+          if (all.length === 60 && offset < 600) foot.appendChild(el('button', { 'class': 'ptv-btn', text: 'Načíst další', onclick: function () { next(true); } }));
+          if (cards[0] && focus) setFocus(cards[0]); else ensureFocus();
+        }).catch(function (e) {
+          note('CHYBA hledání 18+: ' + e.message);
+          if (mine === asked) say.textContent = 'Webshare teď neodpovídá, zkuste to znovu.';
+        });
+      }
+    }
+  }
+
+  function lockAdult() {
+    if (Date.now() - speaking < 60000) return; // rozpoznávání řeči aplikaci na chvíli překryje
+    var view = $('#ptv-who');
+    if (!view || !view.__adult) return;
+    if (mode === 'player') leavePlayer();
+    if ($('#ptv-menu')) closeMenu();
+    leaveWho();
+  }
+  setInterval(function () { if (mode === 'app' && Date.now() - lastKey > 600000) lockAdult(); }, 20000);
+
+  /* ---------- doporučení podle toho, co profil sleduje ---------- */
+
+  function wsHas(film) {
+    return wsApi('search', { what: film.title.replace(/[^0-9A-Za-z\u00c0-\u024f]+/g, ' ').trim(), category: 'video', limit: 40, offset: 0 }).then(function (doc) {
+      var key = parseName(film.title).key;
+      return $all('file', doc).some(function (f) {
+        var info = parseName(wsText(f, 'name'));
+        return +wsText(f, 'size') > 4e7 && wsText(f, 'password') !== '1' && info.key === key && !!info.season === film.tv && (film.tv || !info.year || !film.year || Math.abs(info.year - film.year) <= 1);
+      });
+    }).catch(function () { return false; });
+  }
+
+  // Ptá se nejvýš třikrát najednou, ať se server nezahltí.
+  function threeAtOnce(list, ask) {
+    var next = 0;
+    function run() {
+      if (next >= list.length) return Promise.resolve();
+      var x = list[next++];
+      return ask(x).then(run);
+    }
+    return Promise.all([run(), run(), run()]);
+  }
+
+  function makeTips(seeds) {
+    var scores = {};
+    return Promise.all(seeds.map(function (seed, order) {
+      return findInfo(seed).then(function (info) {
+        if (!info || !info.id) return null;
+        scores['x' + (seed.season ? 's' : 'f') + info.id] = true;
+        return tmdb((seed.season ? 'tv' : 'movie') + '/' + info.id + '/recommendations').then(function (data) {
+          (data.results || []).slice(0, 20).forEach(function (m, place) {
+            var film = tmdbItem(m), id = (film.tv ? 's' : 'f') + m.id;
+            if (m.adult || !film.poster || !/[a-z]/i.test(film.title) || m.vote_count < 50) return;
+            // Víc doporučení od různých filmů a novější sledování mají větší váhu.
+            var s = scores[id] || (scores[id] = { film: film, score: 0 });
+            s.score += (1 + (20 - place) / 20) * (1 - order * 0.1);
+          });
+        });
+      }).catch(function (e) { if (e.message !== '404') note('CHYBA doporučení: ' + e.message); });
+    })).then(function () {
+      var seen = {};
+      load(HISTORY_KEY).concat(load(SEEN_KEY)).forEach(function (h) { seen[parseName(h.title).key] = 1; });
+      var films = Object.keys(scores).filter(function (id) { return scores[id].score && !scores['x' + id] && !seen[parseName(scores[id].film.title).key]; })
+        .sort(function (a, b) { return scores[b].score - scores[a].score; }).slice(0, 24).map(function (id) { return scores[id].film; });
+      if (!kid()) return films;
+      return Promise.all(films.map(function (f) { return ageById(f.tv ? 'tv' : 'movie', f.id); })).then(function (found) {
+        return films.filter(function (f, i) { return suits(found[i]); });
+      });
+    }).then(function (films) {
+      films = films.slice(0, 18);
+      if (wsState() !== 'vip') return films;
+      return threeAtOnce(films, function (f) { return wsHas(f).then(function (yes) { f.src = yes ? 'Webshare' : ''; }); }).then(function () {
+        var there = films.filter(function (f) { return f.src; });
+        return noSite() ? there : there.concat(films.filter(function (f) { return !f.src; }));
+      });
+    });
+  }
+
+  function tipsLine(box) {
+    var used = {}, seeds = load(HISTORY_KEY).concat(load(SEEN_KEY)).filter(function (h) { return kidPass({ t: h.title }); }).map(function (h) { return parseName(h.title); }).filter(function (i) {
+      if (!i.key || used[i.key]) return false;
+      return used[i.key] = true;
+    }).slice(0, 6);
+    if (!seeds.length || !hasTmdb()) return;
+    var id = [kid(), wsState(), noSite() ? 1 : 0].concat(seeds.map(function (s) { return s.key; })).join('|'), saved = load(TIPS_KEY);
+    var fresh = saved[0] === id && Date.now() - saved[1] < 864e5, who = profile().id;
+    (fresh ? Promise.resolve(saved[2]) : makeTips(seeds)).then(function (films) {
+      if (profile().id !== who || !document.contains(box)) return;
+      if (!fresh && films.length) store(TIPS_KEY, [id, Date.now(), films]);
+      if (!films.length) return;
+      addLine(box, 'Mohlo by se vám líbit', films.map(filmCard));
+      restoreFocus($all('.ptv-card', box));
+    });
+  }
+
   /* ---------- úvodní obrazovka a výsledky hledání ---------- */
 
   function search(query) {
     query = query.replace(/[\/\\]+/g, ' ').trim();
-    if (!query) return;
+    if (!query || $('#ptv-who')) return;
     var list = load(SEARCH_KEY).filter(function (q) { return q !== query; });
     list.unshift(query);
     store(SEARCH_KEY, list.slice(0, 8));
+    session(FILTER_KEY, null);
     visit('/hledej/' + encodeURIComponent(query));
   }
 
@@ -373,11 +1215,22 @@
     if (item.img) image.style.backgroundImage = 'url("' + item.img.replace(/["\\]/g, '') + '")';
     if (item.left) image.appendChild(el('span', { 'class': 'ptv-tag', style: 'left:.4vw', text: item.left }));
     if (item.right) image.appendChild(el('span', { 'class': 'ptv-tag', style: 'right:.4vw', text: item.right }));
+    if (item.src && wsState() === 'vip') image.appendChild(el('span', { 'class': 'ptv-src' + (item.src === 'Webshare' ? ' w' : ''), text: item.src }));
     if (item.progress) image.appendChild(el('div', { 'class': 'ptv-bar', style: 'width:' + item.progress + '%' }));
-    return el('a', { 'class': 'ptv-card', href: item.url }, [image, el('div', { 'class': 'ptv-t', text: item.title })]);
+    var c = el('a', { 'class': 'ptv-card', href: isWs(item.url) ? '#' : item.url }, [image, el('div', { 'class': 'ptv-t', text: item.title })]);
+    if (isWs(item.url)) {
+      c.setAttribute('data-film', item.url);
+      c.onclick = function (e) {
+        e.preventDefault();
+        session('ptv-last', item.url);
+        playWs({ u: item.url, t: item.file || item.title, i: item.img });
+      };
+    }
+    return c;
   }
 
-  function readItems(doc) {
+  function readItems(doc, adult) {
+    if (noSite()) return [];
     return $all('a.video--link', doc).map(function (a) {
       var img = $('img.thumb', a), length = $('.video__tag--time', a), size = $('.video__tag--size', a), like = $('.video__tag--like', a);
       return {
@@ -389,7 +1242,7 @@
         h: /\/\w*hd\w*\.svg/i.test(a.innerHTML) ? 1 : 0,
         l: like ? parseInt(like.textContent, 10) || 0 : 0
       };
-    });
+    }).filter(function (f) { return explicit(f.t) === !!adult; });
   }
 
   function watchedPart(url) {
@@ -404,8 +1257,192 @@
   }
 
   function nextPage(doc) {
+    if (noSite()) return null;
     var a = $('a.pagination-item[rel=next]', doc);
     return a && a.getAttribute('href');
+  }
+
+  /* ---------- Webshare ---------- */
+
+  // Soubory z Webshare mají místo adresy "ws:" a označení souboru, jinak se s nimi zachází stejně jako s ostatními.
+  function isWs(url) { return /^ws:/.test(url || ''); }
+
+  // Veřejná část rozhraní Webshare: hledání a údaje o souboru jdou i bez přihlášení.
+  function wsApi(action, data) {
+    var body = Object.keys(data).map(function (k) { return k + '=' + encodeURIComponent(data[k]); }).join('&');
+    return fetch('https://webshare.cz/api/' + action + '/', {
+      method: 'POST', credentials: 'omit', headers: { Accept: 'text/xml', 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' }, body: body
+    }).then(function (r) {
+      if (!r.ok) throw new Error(r.status);
+      return r.text();
+    }).then(function (text) {
+      var doc = new DOMParser().parseFromString(text, 'text/xml');
+      if (wsText(doc, 'status') !== 'OK') throw new Error(wsText(doc, 'code') || 'bez odpovědi');
+      return doc;
+    });
+  }
+  function wsText(node, tag) { var n = node.querySelector(tag); return n ? n.textContent.trim() : ''; }
+
+  // Přihlášení zůstává v televizi. Heslo se neukládá, jen značka, kterou za něj Webshare vydá.
+  function wsState() { var a = load(WS_KEY); return !a[0] ? '' : a[1] ? 'vip' : 'bez'; }
+
+  function wsAccount(token) {
+    return wsApi('user_data', { wst: token }).then(function (doc) { store(WS_KEY, [token, wsText(doc, 'vip') === '1' ? 1 : 0, Date.now()]); });
+  }
+
+  // Jednou za den zjistí, jestli předplatné ještě platí.
+  function wsRefresh() {
+    var a = load(WS_KEY);
+    if (!a[0] || Math.abs(Date.now() - a[2]) < 864e5) return;
+    wsAccount(a[0]).catch(function (e) { if (/_FATAL_/.test(e.message)) { store(WS_KEY, []); note('Webshare: přihlášení vypršelo'); } });
+  }
+
+  function wsLogout() {
+    var token = load(WS_KEY)[0];
+    store(WS_KEY, []);
+    if (token) wsApi('logout', { wst: token }).catch(function () { /* v televizi už přihlášení není */ });
+    wsChanged();
+  }
+
+  function wsEnter(who, password) {
+    return wsApi('salt', { username_or_email: who }).then(function (doc) {
+      return wsApi('login', { username_or_email: who, password: sha1(md5crypt(password, wsText(doc, 'salt'))), keep_logged_in: 1 });
+    }).then(function (doc) { return wsAccount(wsText(doc, 'token')); });
+  }
+
+  function wsLogin() {
+    var busy = false;
+    openMenu([['', [['Zavřít', function () {}]]]]);
+    var menu = $('#ptv-menu'), close = $('button', menu);
+    // Nahoře, dole by pole zakryla klávesnice televize.
+    menu.style.bottom = 'auto';
+    menu.style.top = '0';
+    var info = el('div', { 'class': 'ptv-say', text: 'Přihlášení k Webshare. Heslo se neukládá a odejde jen na webshare.cz.' });
+    var name = el('input', { 'class': 'ptv-key', type: 'text', placeholder: 'Jméno nebo e-mail', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' });
+    var secret = el('input', { 'class': 'ptv-key', type: 'password', placeholder: 'Heslo', autocomplete: 'off' });
+    var send = close.parentNode.insertBefore(el('button', { 'class': 'ptv-btn', text: 'Přihlásit', onclick: submit }), close);
+    [info, name, secret].forEach(function (n) { menu.insertBefore(n, menu.lastChild); });
+    name.__down = secret; secret.__down = send;
+    name.__submit = function () { setFocus(secret); secret.focus(); };
+    secret.__submit = submit;
+    setFocus(name);
+
+    function submit() {
+      var who = name.value.trim(), password = secret.value;
+      if (busy) return;
+      if (!who || !password) { info.textContent = 'Vyplňte jméno i heslo.'; setFocus(who ? secret : name); return; }
+      busy = true;
+      info.textContent = 'Přihlašuji…';
+      wsEnter(who, password).then(function () {
+        if (document.contains(menu)) closeMenu();
+        wsChanged();
+      }).catch(function (e) {
+        busy = false;
+        secret.value = '';
+        note('CHYBA přihlášení k Webshare: ' + e.message);
+        info.textContent = /(LOGIN|SALT)_FATAL_1$/.test(e.message) ? 'Jméno nebo heslo nesouhlasí, zkuste to znovu.' : 'Přihlášení se nepovedlo (' + e.message + '), zkuste to znovu.';
+        if (document.contains(menu)) setFocus(secret);
+      });
+    }
+  }
+
+  // Podoba hesla, jakou chce Webshare: SHA1(MD5_CRYPT(heslo, sůl)). Řetězce jsou po bajtech.
+  function md5(s){function R(x,n){return x<<n|x>>>32-n}var K=[],S=[7,12,17,22,5,9,14,20,4,11,16,23,6,10,15,21],i,j,w=[],n=s.length,a0=0x67452301,b0=0xefcdab89|0,c0=0x98badcfe|0,d0=0x10325476;for(i=0;i<64;i++)K[i]=Math.floor(Math.abs(Math.sin(i+1))*4294967296)|0;var len=((n+8>>6)+1)*16;for(i=0;i<len;i++)w[i]=0;for(i=0;i<n;i++)w[i>>2]|=s.charCodeAt(i)<<i%4*8;w[n>>2]|=128<<n%4*8;w[len-2]=n*8;
+  for(i=0;i<len;i+=16){var a=a0,b=b0,c=c0,d=d0;for(j=0;j<64;j++){var f,g;if(j<16){f=b&c|~b&d;g=j}else if(j<32){f=d&b|~d&c;g=(5*j+1)%16}else if(j<48){f=b^c^d;g=(3*j+5)%16}else{f=c^(b|~d);g=7*j%16}var t=d;d=c;c=b;b=b+R(a+f+K[j]+w[i+g]|0,S[(j>>4)*4+j%4])|0;a=t}a0=a0+a|0;b0=b0+b|0;c0=c0+c|0;d0=d0+d|0}
+  return [a0,b0,c0,d0].map(function(x){return String.fromCharCode(x&255,x>>8&255,x>>16&255,x>>>24)}).join('')}
+  function sha1(s){function R(x,n){return x<<n|x>>>32-n}var h=[0x67452301,0xefcdab89|0,0x98badcfe|0,0x10325476,0xc3d2e1f0|0],n=s.length,len=((n+8>>6)+1)*16,w=[],i,j;for(i=0;i<len;i++)w[i]=0;for(i=0;i<n;i++)w[i>>2]|=s.charCodeAt(i)<<24-i%4*8;w[n>>2]|=128<<24-n%4*8;w[len-1]=n*8;
+  for(i=0;i<len;i+=16){var x=w.slice(i,i+16),a=h[0],b=h[1],c=h[2],d=h[3],e=h[4];for(j=0;j<80;j++){if(j>15)x[j]=R(x[j-3]^x[j-8]^x[j-14]^x[j-16],1);var t=R(a,5)+e+x[j]+(j<20?(b&c|~b&d)+0x5a827999:j<40?(b^c^d)+0x6ed9eba1:j<60?(b&c|b&d|c&d)+0x8f1bbcdc:(b^c^d)+0xca62c1d6)|0;e=d;d=c;c=R(b,30);b=a;a=t}h[0]=h[0]+a|0;h[1]=h[1]+b|0;h[2]=h[2]+c|0;h[3]=h[3]+d|0;h[4]=h[4]+e|0}
+  return h.map(function(x){return ('0000000'+(x>>>0).toString(16)).slice(-8)}).join('')}
+  function md5crypt(heslo,sul){var p=unescape(encodeURIComponent(heslo)),s=sul.replace(/^\$1\$/,'').split('$')[0].slice(0,8),i,f=md5(p+s+p),c=p+'$1$'+s;for(i=p.length;i>0;i-=16)c+=f.slice(0,Math.min(16,i));for(i=p.length;i;i>>=1)c+=i&1?'\0':p.charAt(0);f=md5(c);
+  for(i=0;i<1000;i++)f=md5((i&1?p:f)+(i%3?s:'')+(i%7?p:'')+(i&1?f:p));var A='./0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz',o='';function T(v,n){while(n--){o+=A.charAt(v&63);v>>=6}}function B(k){return f.charCodeAt(k)}
+  [[0,6,12],[1,7,13],[2,8,14],[3,9,15],[4,10,5]].forEach(function(k){T(B(k[0])<<16|B(k[1])<<8|B(k[2]),4)});T(B(11),2);return '$1$'+s+'$'+o}
+
+  // Po připojení nebo odpojení účtu se stránka sestaví znovu, už s nálezy odjinud.
+  function wsChanged() {
+    note('Webshare: ' + ({ vip: 'připojeno', bez: 'účet bez předplatného' }[wsState()] || 'nepřipojeno'));
+    session(WS_FOUND, null);
+    var accounts = $('#ptv-who') && $('#ptv-who').__accounts;
+    if (mode === 'app') visit(location.pathname);
+    if (accounts) openAccounts();
+    if (wsState() !== 'bez') return;
+    openMenu([['', [['Rozumím', function () {}]]]]);
+    var menu = $('#ptv-menu');
+    menu.insertBefore(el('div', { 'class': 'ptv-say', text: 'Účet Webshare je připojený, ale nemá platné předplatné VIP. Filmy by se sekaly, proto se z něj zatím nenabízejí.' }), menu.firstChild);
+  }
+
+  function wsSize(bytes) {
+    var mb = bytes / 1048576;
+    return mb >= 1000 ? (mb / 1024).toFixed(1).replace('.', ',') + ' GB' : Math.round(mb) + ' MB';
+  }
+
+  function wsSaved(query) {
+    try { return JSON.parse(session(WS_FOUND))[query] || null; } catch (e) { return null; }
+  }
+
+  // Webshare vrací i soubory, které mají společné třeba jen jedno slovo. Zůstanou ty, které obsahují celý název.
+  function wsFits(name, query) {
+    var have = ' ' + plain(name).replace(/[^a-z0-9]+/g, ' ') + ' ';
+    var words = plain(query).replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(function (w) { return !/^s\d{1,2}$/.test(w) && !isYear(w); });
+    var strong = words.filter(function (w) { return w.length > 2; });
+    return (strong.length ? strong : words).every(function (w) { return have.indexOf(' ' + w + ' ') >= 0; });
+  }
+
+  function wsFiles(doc) {
+    return $all('file', doc).filter(function (f) {
+      return wsText(f, 'password') !== '1' && +wsText(f, 'size') > 4e7 && !explicit(wsText(f, 'name'));
+    }).map(function (f) {
+      return { t: wsText(f, 'name'), u: 'ws:' + wsText(f, 'ident'), i: wsText(f, 'img'), d: '', s: wsSize(+wsText(f, 'size')), h: 0, l: +wsText(f, 'positive_votes') || 0 };
+    });
+  }
+
+  // Všechno, co Webshare k textu vrátí. Nikdy neselže.
+  function wsFind(text) {
+    var late = new Promise(function (done) { setTimeout(function () { done([]); }, 5000); });
+    return Promise.race([wsApi('search', { what: text, category: 'video', limit: 100, offset: 0 }).then(wsFiles), late]).catch(function () { return []; });
+  }
+
+  // Vrací soubory ve stejné podobě jako readItems. Nikdy neselže, bez Webshare zůstanou nálezy z webu.
+  function wsSearch(query) {
+    if (wsState() !== 'vip') return Promise.resolve([]);
+    var saved = wsSaved(query);
+    if (saved) return Promise.resolve(saved);
+    var ask = wsApi('search', { what: query.replace(/[^0-9A-Za-z\u00c0-\u024f]+/g, ' ').trim(), category: 'video', limit: 100, offset: 0 }).then(function (doc) {
+      var list = wsFiles(doc).filter(function (f) { return wsFits(f.t, query); });
+      var all = {};
+      try { all = JSON.parse(session(WS_FOUND)) || {}; } catch (e) { /* nic uloženého */ }
+      var keep = {};
+      Object.keys(all).slice(-5).forEach(function (q) { keep[q] = all[q]; });
+      keep[query] = list;
+      session(WS_FOUND, JSON.stringify(keep));
+      note('Webshare: nalezeno souborů ' + list.length);
+      return list;
+    });
+    var late = new Promise(function (done, fail) { setTimeout(function () { fail(new Error('neodpověděl včas')); }, 6000); });
+    return Promise.race([ask, late]).catch(function (e) { note('CHYBA hledání na Webshare: ' + e.message); return []; });
+  }
+
+  // Skutečné rozlišení, zvuk a délka souboru. Podle nich se pozná i to, co zařízení nepřehraje.
+  function wsCheck(file) {
+    return wsApi('file_info', { ident: file.u.slice(3) }).then(function (doc) {
+      var width = +wsText(doc, 'response > width') || 0, height = +wsText(doc, 'response > height') || 0;
+      var sound = $all('audio > stream', doc).map(function (s) { return { format: wsText(s, 'format').toUpperCase(), lang: wsLang(wsText(s, 'language')) }; });
+      var mute = function (s) { return /DTS|TRUEHD|MLP/.test(s.format) || wsText(doc, 'type') === 'avi' && /MP3|MPEG/.test(s.format); };
+      var heard = sound.filter(function (s) { return !mute(s); }), langs = heard.map(function (s) { return s.lang; });
+      // Televize pustí první zvuk v souboru, na jiný ho nemusí umět přepnout.
+      var bad = sound.length > 0 && mute(sound[0]);
+      var late = sound.length > 1 && sound[0].lang && sound[0].lang !== 'cs' && langs.indexOf('cs') > 0 ? 1 : 0;
+      if (wsText(doc, 'available') === '0' || wsText(doc, 'removed') === '1') bad = true;
+      wsRemember(file, Math.max(height, Math.round(width * 9 / 16)), bad, langs, +wsText(doc, 'length') || 0, late);
+    });
+  }
+  function wsLang(code) { code = code.toLowerCase(); return /^(cze|ces|cs|cz)$/.test(code) ? 'cs' : /^(slo|slk|sk)$/.test(code) ? 'sk' : /^(|und|mis|zxx)$/.test(code) ? '' : code; }
+  function wsRemember(file, lines, bad, langs, length, late) {
+    store(PLAYS_KEY, load(PLAYS_KEY).filter(function (p) { return p[0] !== file.u; }).concat([[file.u, lines, bad ? 1 : 0, langs, length, late]]).slice(-400));
+  }
+
+  // Otevře soubor tam, odkud je.
+  function openFile(file) {
+    if (isWs(file.u)) playWs(file); else go(file.u);
   }
 
   /* ---------- rozpoznání filmů z názvů souborů ---------- */
@@ -478,16 +1515,74 @@
     return info;
   }
 
+  // Stejná velikost i délka znamená stejný soubor, jen nahraný pod jiným názvem.
+  function fileId(item) { return !isWs(item.u) && item.s && item.d ? item.s + '|' + item.d : item.u; }
+
+  // Kvalitu ověřenou na stránce filmu nahradí odhad z názvu, a když v něm není, z velikosti a délky.
   function quality(item) {
     var name = plain(item.t).replace(/[^a-z0-9]+/g, ' ');
     var tier = /\b(2160p?|4k|uhd|ultra hd)\b/.test(name) ? 4
       : /\b(1080p?|1440p?|full ?hd|fhd)\b/.test(name) ? 3
-      : /\b720p?\b/.test(name) ? 2 : item.h ? 3 : 1;
+      : /\b720p?\b/.test(name) ? 2 : 0;
+    var known = load(PLAYS_KEY).filter(function (p) { return p[0] === fileId(item); })[0];
+    var length = seconds(item.d), rate = length ? megabytes(item.s) * 8.4 / length : 0; // Mb/s
+    if (known && known[1]) tier = known[1] >= 2000 ? 4 : known[1] >= 1000 ? 3 : known[1] >= 700 ? 2 : 1;
+    else if (!tier) tier = rate ? (rate >= 4.5 ? 3 : rate >= 1.4 ? 2 : 1) : isWs(item.u) ? (megabytes(item.s) >= 3500 ? 3 : megabytes(item.s) >= 1200 ? 2 : 1) : item.h ? 2 : 1;
+    else if (tier > 2 && rate && rate < 1) tier = 2; // na tolik řádků je soubor moc malý
     var subs = /\b(tit|titulky|titulkami|sub|subs)\b/.test(name), cz = /\bcz(sk|e|dab\w*)?\d*\b|\bcesk/.test(name);
     var dub = /dab/.test(name);
     var lang = dub && (cz || !/\bsk\b/.test(name)) ? [4, 'český dabing'] : cz && subs ? [2, 'české titulky'] : cz ? [4, 'česky']
       : /\bsk\b/.test(name) ? [3, dub ? 'slovenský dabing' : 'slovensky'] : subs ? [1, 'titulky'] : [1, 'jazyk neuveden'];
-    return { tier: tier, label: ['', 'Základní', 'HD', 'Full HD', '4K'][tier], rank: lang[0], lang: lang[1] };
+    var langs = known && known[3] || [], bad = !!(known && known[2]), ws = isWs(item.u);
+    // Údaj ze souboru má přednost před názvem.
+    if (langs.indexOf('cs') >= 0) lang = known[5] ? [3, 'česky (2. zvuk)'] : [4, dub ? 'český dabing' : 'česky'];
+    else if (langs.indexOf('sk') >= 0) lang = [3, 'slovensky'];
+    else if (langs.length && langs.every(Boolean)) lang = cz || subs ? [2, subs && !cz ? 'titulky' : 'české titulky'] : [1, langs.indexOf('eng') >= 0 ? 'anglicky' : 'cizí jazyk'];
+    // Obří soubory a starý formát AVI až po ostatních, na běžné Wi-Fi by se sekaly nebo by nemusely hrát.
+    var wide = ws && known && known[4] ? megabytes(item.s) * 8.4 / known[4] : 0;
+    return { tier: tier, label: ['', 'Základní', 'HD', 'Full HD', '4K'][tier], rank: lang[0], lang: lang[1], known: !!(known && known[1]), asked: !!known, bad: bad, risky: ws && (wide > 45 || megabytes(item.s) > 40000 || /\bavi$/.test(name)), sec: ws && known ? known[4] : 0 };
+  }
+
+  // Název souboru často slibuje víc, než web přehraje. Co opravdu nabízí, stojí až ve stránce filmu.
+  // Ptáme se bez přihlášení, aby se filmy nezapsaly do historie. Vrací, jestli se něco zjistilo.
+  function checkQuality(files, round) {
+    var seen = {}, began = Date.now(), found = 0;
+    var list = files.map(function (f) { return { file: f, q: quality(f), mb: megabytes(f.s) }; }).sort(function (a, b) {
+      return b.q.rank - a.q.rank || a.q.risky - b.q.risky || b.q.tier - a.q.tier || b.mb - a.mb;
+    }).filter(function (o) {
+      if (o.q.bad) return false;
+      var id = fileId(o.file);
+      if (seen[id]) return false;
+      return (seen[id] = true);
+    });
+    // Webshare odpovídá rychle a přesně, proto se u něj ověří víc souborů.
+    var shared = list.filter(function (o) { return isWs(o.file.u); }).slice(0, 10).filter(function (o) { return !o.q.asked; });
+    list = round ? [] : list.filter(function (o) { return !isWs(o.file.u); }).slice(0, shared.length ? 2 : 5).filter(function (o) { return !o.q.known; });
+    function nextShared() {
+      var o = shared.shift();
+      return o ? wsCheck(o.file).then(function () { found++; }).catch(function () { /* zůstane odhad */ }).then(nextShared) : null;
+    }
+    function next() {
+      var o = list.shift();
+      if (!o) return null;
+      return fetch(o.file.u, { credentials: 'omit' }).then(function (r) {
+        // Web odmítá příliš časté dotazy, pak se dál neptáme a zůstane odhad.
+        if (!r.ok) { list = []; note('ověření kvality odmítnuto: ' + r.status); return ''; }
+        return r.text();
+      }).then(function (html) {
+        var lines = (html.match(/\bres:\s*['"]\d+/g) || []).map(function (m) { return +/\d+$/.exec(m)[0]; });
+        if (!lines.length) return;
+        found++;
+        store(PLAYS_KEY, load(PLAYS_KEY).concat([[fileId(o.file), Math.max.apply(null, lines)]]).slice(-400));
+      }).catch(function () { /* zůstane odhad */ }).then(next);
+    }
+    var asked = list.length + shared.length, askedShared = shared.length;
+    return Promise.all([next(), next(), nextShared(), nextShared(), nextShared(), nextShared()]).then(function () {
+      if (asked) note('kvalita ověřena u ' + found + ' z ' + asked + ' souborů za ' + ((Date.now() - began) / 1000).toFixed(1) + ' s');
+      // Místo vyřazených souborů se ověří další v pořadí.
+      if (askedShared && (round || 0) < 2) return checkQuality(files, (round || 0) + 1).then(function () { return true; });
+      return asked > 0;
+    });
   }
 
   function sameFilm(group, item) {
@@ -654,23 +1749,37 @@
   }
 
   // Z mnoha souborů vybere nejvýš čtyři rozumné volby, první je nejlepší.
-  function pickOptions(files) {
+  function pickOptions(files, length) {
     var all = files.map(function (f) {
       var q = quality(f);
-      return { file: f, tier: q.tier, label: q.label, lang: q.lang, rank: q.rank, mb: megabytes(f.s), likes: +f.l || 0 };
+      return { file: f, tier: q.tier, label: q.label, lang: q.lang, rank: q.rank, mb: megabytes(f.s), likes: +f.l || 0, known: q.known, bad: q.bad, risky: q.risky ? 1 : 0, ws: isWs(f.u) ? 1 : 0, sec: q.sec };
     });
+    // Jiná délka znamená jiný film stejného názvu, třeba starší zpracování.
+    var good = all.filter(function (o) { return !o.bad && !(length && o.sec && Math.abs(o.sec - length) > 900); });
+    if (good.length) all = good;
+    // Přednost má Webshare. Přehraj.to zůstane jako záloha, první je jen když na Webshare film chybí nebo tam není česky ani slovensky.
+    var shared = all.filter(function (o) { return o.ws; }), site = all.filter(function (o) { return !o.ws; });
+    if (!shared.length || !site.length) return pickBest(all);
+    var best = pickBest(shared).slice(0, 3), spare = pickBest(site)[0];
+    var ours = function (o) { return o.rank > 2; };
+    return ours(spare) && !best.some(ours) ? [spare].concat(best) : best.concat(spare);
+  }
+
+  function pickBest(all) {
     var result = [];
     [4, 3, 2, 1].forEach(function (tier) {
-      var list = all.filter(function (o) { return o.tier === tier; }).sort(function (a, b) { return b.rank - a.rank || b.mb - a.mb || b.likes - a.likes; });
+      var list = all.filter(function (o) { return o.tier === tier; }).sort(function (a, b) { return b.rank - a.rank || a.risky - b.risky || b.known - a.known || b.ws - a.ws || b.mb - a.mb || b.likes - a.likes; });
       if (!list.length) return;
       result.push(list[0]);
       var small = list.filter(function (o) { return o.mb && o.rank === list[0].rank && o.mb < list[0].mb * 0.6; }).sort(function (a, b) { return b.mb - a.mb; })[0];
       if (small && tier > 2) { small.label += ' úsporné'; result.push(small); }
-      var other = list.filter(function (o) { return o.lang !== list[0].lang && o.rank > 1; })[0];
+      var other = list.filter(function (o) { return o.lang !== list[0].lang && o.rank > 1 && fileId(o.file) !== fileId(list[0].file); })[0];
       if (other && !small) result.push(other);
     });
     var top = Math.max.apply(null, result.map(function (o) { return o.rank; }));
-    result.sort(function (a, b) { return (b.rank === top ? 1 : 0) - (a.rank === top ? 1 : 0) || b.tier - a.tier || b.mb - a.mb; });
+    // Ověřené Full HD má přednost před pouhým slibem 4K v názvu.
+    function sure(o) { return o.known && o.tier > 2 ? 1 : 0; }
+    result.sort(function (a, b) { return (b.rank === top ? 1 : 0) - (a.rank === top ? 1 : 0) || a.risky - b.risky || sure(b) - sure(a) || b.tier - a.tier || b.ws - a.ws || b.mb - a.mb; });
     return result.slice(0, 4);
   }
 
@@ -717,6 +1826,7 @@
   function tmdbItem(m) {
     return {
       id: m.id, tv: !m.title && !!m.name, title: m.title || m.name,
+      orig: m.original_title && m.original_title !== m.title && !/[\u0400-\uffff]/.test(m.original_title.replace(/[\u2000-\u206f]/g, '')) ? m.original_title : '',
       year: +(m.release_date || m.first_air_date || '').slice(0, 4) || 0,
       text: m.overview || '', rating: m.vote_count > 5 ? m.vote_average : 0,
       poster: m.poster_path ? 'https://image.tmdb.org/t/p/w500' + m.poster_path : '',
@@ -856,6 +1966,7 @@
     try { want = JSON.parse(session(WANT_KEY)); } catch (e) { /* nic nečeká */ }
     if (want && want.q !== query) want = null;
     if (want && want.u && !items.some(function (f) { return f.u === want.u; })) items.unshift(want);
+    items = items.filter(kidPass);
     note('nalezeno souborů: ' + items.length);
 
     // Díly dohledané po sériích zůstanou i po návratu z přehrávání. next[série] = adresa další stránky, '' = víc jich není.
@@ -863,9 +1974,27 @@
     try { found = JSON.parse(session(SERIES_KEY)); } catch (e) { /* nic uloženého */ }
     if (!found || found.q !== query) found = { q: query, items: [], next: {} };
     items = items.concat(fresh(found.items));
+    var shared = wsSaved(query);
+    if (shared) items = items.concat(fresh(shared));
+    var other = savedRescue(query), names = other ? other.names : [query].concat(want && want.orig || []), verdict = {};
+    if (other) items = items.concat(fresh(other.items));
     render(true);
+    // Po přímém otevření stránky se nálezy z Webshare doplní dodatečně.
+    if (!shared) wsSearch(query).then(kidCheck).then(function (list) {
+      var added = fresh(list), at = current;
+      if (!added.length || !document.contains(body) || mode !== 'app') return;
+      items = items.concat(added);
+      render();
+      if (at && document.contains(at)) setFocus(at);
+    });
 
-    function fresh(list) { return list.filter(function (f) { return !items.some(function (x) { return x.u === f.u; }); }); }
+    function fresh(list) { return list.filter(function (f) { return kidPass(f) && !items.some(function (x) { return x.u === f.u; }); }); }
+    function fits(g) {
+      return g.files.some(function (f) {
+        if (!verdict.hasOwnProperty(f.u)) verdict[f.u] = isHit(f.t, names, want && want.id ? want.year || 0 : 0);
+        return verdict[f.u];
+      });
+    }
     function groupId(g) { return g.key + '|' + (g.season ? '' : g.year) + '|' + g.season + '|' + g.episode; }
 
     // Hledání seriálu bez čísla dílu otevře přehled sérií.
@@ -891,7 +2020,7 @@
     // Ostatní nálezy: film je jedna karta a seriál taky jedna.
     function otherCards(list) {
       return oncePerShow(list).map(function (x) {
-        var c = card({ url: '#', title: x.season ? x.title + ' (seriál)' : filmName(x) + (x.year ? ' (' + x.year + ')' : ''), img: x.files[0].i, left: x.season ? '' : x.files[0].d });
+        var c = card({ url: '#', title: x.season ? x.title + ' (seriál)' : filmName(x) + (x.year ? ' (' + x.year + ')' : ''), img: x.files[0].i, left: x.season ? '' : x.files[0].d, src: x.season ? '' : sourceOf(x.files) });
         c.setAttribute('data-film', x.files[0].u);
         c.onclick = function (e) { e.preventDefault(); if (x.season) openSeries(x.key, 0); else openGroup(x); };
         return c;
@@ -900,7 +2029,7 @@
 
     function episodeCard(g) {
       var c = card({
-        url: '#', title: episodeName(g), img: g.files[0].i, left: g.files[0].d,
+        url: '#', title: episodeName(g), img: g.files[0].i, left: g.files[0].d, src: sourceOf(g.files),
         progress: Math.max.apply(null, g.files.map(function (f) { return watchedPart(f.u); }))
       });
       c.setAttribute('data-film', g.files.map(function (f) { return f.u; }).join('\n'));
@@ -987,11 +2116,13 @@
         if (busy || url === '' || url && !more) return;
         busy = true; failed = false;
         draw();
-        fetch(url || '/hledej/' + encodeURIComponent(title + ' S' + two(n)), { credentials: 'same-origin' }).then(function (r) {
+        Promise.all([noSite() ? '' : fetch(url || '/hledej/' + encodeURIComponent(title + ' S' + two(n)), { credentials: 'same-origin' }).then(function (r) {
           if (!r.ok) throw new Error(r.status);
           return r.text();
-        }).then(function (html) {
-          var doc = new DOMParser().parseFromString(html, 'text/html'), all = readItems(doc), added = fresh(all);
+        }), more ? [] : wsSearch(title + ' S' + two(n))]).then(function (both) {
+          return kidCheck(readItems(new DOMParser().parseFromString(both[0], 'text/html')).concat(both[1])).then(function () { return both; });
+        }).then(function (both) {
+          var doc = new DOMParser().parseFromString(both[0], 'text/html'), all = readItems(doc), added = fresh(all.concat(both[1]));
           items = items.concat(added);
           found.items = found.items.concat(added);
           // Když už na stránce nic z této série není, další stránky nemá smysl zkoušet.
@@ -1011,19 +2142,33 @@
     function render(first) {
       var groups = groupItems(items);
       var saved = session(GROUP_KEY) || '';
-      chosen = groups.filter(function (g) { return query + '|' + groupId(g) === saved; })[0] || pickGroup(groups, want && want.q === query && want.year ? query + ' ' + want.year : query, want);
+      var ours = want && want.u ? [] : groups.filter(fits), kept = groups.filter(function (g) { return query + '|' + groupId(g) === saved; })[0];
+      chosen = kept || pickGroup(ours.length ? ours : groups, want && want.q === query && want.year ? query + ' ' + want.year : query, want);
       if (!started) { started = true; open = startSeries(groups, saved); }
       if (open && !episodesOf(groups, open.key).length) open = null;
-      stepBack = null;
+      stepBack = kept && !ours.length && !(want && want.u) ? function () { session(GROUP_KEY, null); render(); } : null;
       body.textContent = '';
       body.scrollTop = 0;
       if (!chosen) {
         setBackground('');
-        body.appendChild(el('div', { 'class': 'ptv-hint', text: 'Nic se nenašlo. Zkuste jiný název.' }));
+        body.appendChild(el('div', { 'class': 'ptv-hint', text: kid() ? 'Pro tento profil se nic vhodného nenašlo. Zkuste jiný název.' : 'Nic se nenašlo, ani pod podobným názvem. Zkuste jiný název.' }));
         if (first) setFocus($('#ptv-q'));
         return;
       }
-      if (showAll) renderAll(); else if (open) renderSeries(groups); else renderFilm(groups);
+      if (showAll) renderAll();
+      else if (open) renderSeries(groups);
+      else if (!kept && !ours.length && !(want && want.u)) renderSimilar(groups);
+      else renderFilm(groups);
+    }
+
+    // Hledaný film mezi nálezy není: nabídne podobné a nevydává je za něj.
+    function renderSimilar(groups) {
+      var cards = otherCards(groups);
+      setBackground('');
+      body.appendChild(el('div', { 'class': 'ptv-h', text: 'Přesně tenhle název se nenašel. Nejpodobnější nálezy:' }));
+      body.appendChild(el('div', { 'class': 'ptv-grid' }, cards));
+      setFocus(cards[0]);
+      body.scrollTop = 0;
     }
 
     function renderAll() {
@@ -1031,33 +2176,42 @@
       stepBack = back.onclick;
       body.appendChild(el('div', { style: 'margin-bottom:1.6vw' }, [back]));
       body.appendChild(el('div', { 'class': 'ptv-grid' }, items.map(function (f) {
-        return card({ url: f.u, title: f.t, img: f.i, left: f.d, right: f.s, progress: watchedPart(f.u) });
+        return card({ url: f.u, title: f.t, img: f.i, left: f.d, right: f.s, src: sourceName(f.u), progress: watchedPart(f.u) });
       })));
       setFocus($('a.ptv-card', body) || back);
     }
 
     function renderFilm(groups) {
-      var g = chosen, options = pickOptions(g.files);
+      var g = chosen, opts = [], box = el('div', { 'class': 'ptv-opts' });
       var cover = el('div', { 'class': 'ptv-cover', text: g.title });
       var title = el('h1', { text: filmName(g) });
       var facts = el('div', {}, [metaLine(null, g.year, g.sec)]);
       var about = el('p', { 'class': 'ptv-about', text: 'Hledám popis…' });
       var credit = el('div', { 'class': 'ptv-credit' });
-      var opts = options.map(function (o, i) {
-        return el('button', {
-          'class': 'ptv-opt', 'data-url': o.file.u, onclick: function () {
-            session(GROUP_KEY, query + '|' + groupId(g));
-            session('ptv-last', o.file.u);
-            note('vybrána kvalita ' + o.label + ', ' + o.lang + ', ' + (o.file.s || 'velikost neznámá'));
-            go(o.file.u);
-          }
-        }, [
-          i === 0 && options.length > 1 ? el('em', { text: 'NEJLEPŠÍ' }) : null,
-          el('b', { text: o.label }), el('span', { text: o.lang }),
-          el('span', { text: o.file.s || o.file.d }),
-          watchedPart(o.file.u) ? el('span', { text: 'zhlédnuto ' + watchedPart(o.file.u) + ' %' }) : null
-        ]);
-      });
+      function drawOptions(checked) {
+        var options = pickOptions(g.files, g.season ? 0 : g.sec);
+        box.textContent = '';
+        opts = options.map(function (o, i) {
+          return el('button', {
+            'class': 'ptv-opt', 'data-url': o.file.u, onclick: function () {
+              session(GROUP_KEY, query + '|' + groupId(g));
+              session('ptv-last', o.file.u);
+              rememberWhy(o, i, options, filmName(g));
+              note('vybrána kvalita ' + o.label + (o.ws ? ' z Webshare' : '') + ', ' + o.lang + ', ' + (o.file.s || 'velikost neznámá'));
+              openFile(o.file);
+            }
+          }, [
+            i === 0 && options.length > 1 ? el('em', { text: 'NEJLEPŠÍ' }) : null,
+            el('b', { text: o.label }), el('span', { text: o.lang }),
+            el('span', { text: (o.file.s || o.file.d) + (checked && !o.known ? ' · odhad' : '') }),
+            wsState() === 'vip' ? el('span', { text: o.ws ? 'Webshare' : 'Přehraj.to' }) : null,
+            watchedPart(o.file.u) ? el('span', { text: 'zhlédnuto ' + watchedPart(o.file.u) + ' %' }) : null
+          ]);
+        });
+        opts.forEach(function (b) { box.appendChild(b); });
+      }
+      function withUrl(url) { return opts.filter(function (b) { return b.getAttribute('data-url') === url; })[0]; }
+      drawOptions();
       var fit = el('div', {});
       function drawFit(focusId) {
         fit.textContent = '';
@@ -1071,7 +2225,7 @@
 
       body.appendChild(el('div', { 'class': 'ptv-film' }, [cover, el('div', { 'class': 'ptv-info' }, [
         title, facts, about,
-        el('div', { 'class': 'ptv-h', text: 'V jaké kvalitě přehrát' }), el('div', { 'class': 'ptv-opts' }, opts),
+        el('div', { 'class': 'ptv-h', text: 'V jaké kvalitě přehrát' }), box,
         el('div', { 'class': 'ptv-h', text: 'Obraz' }), fit
       ])]));
 
@@ -1097,16 +2251,25 @@
       }
       var more = next ? el('button', { 'class': 'ptv-btn', text: 'Hledat dál', onclick: function () { loadMore(more); } }) : null;
       body.appendChild(el('div', { 'class': 'ptv-foot' }, [
-        more, el('button', { 'class': 'ptv-btn', text: 'Všechny nalezené soubory (' + items.length + ')', onclick: function () { showAll = true; render(); } })
+        more, wsState() || kid() ? null : el('button', { 'class': 'ptv-btn', text: 'Hledat i na Webshare', onclick: wsLogin }),
+        el('button', { 'class': 'ptv-btn', text: 'Všechny nalezené soubory (' + items.length + ')', onclick: function () { showAll = true; render(); } })
       ]));
       body.appendChild(credit);
 
       var last = session('ptv-last');
-      setFocus(opts.filter(function (b) { return b.getAttribute('data-url') === last; })[0] || opts[0]);
+      setFocus(withUrl(last) || opts[0]);
       body.scrollTop = 0;
       setBackground('');
 
       title.classList.toggle('ptv-long', title.textContent.length > 26);
+
+      checkQuality(g.files).then(function (changed) {
+        if (!changed || !document.contains(box)) return;
+        // Vybraný soubor zůstane vybraný, jen výchozí volba se přesune na nově zjištěnou nejlepší.
+        var at = opts.indexOf(current), url = at > 0 || at === 0 && last && withUrl(last) === current ? current.getAttribute('data-url') : '';
+        drawOptions(true);
+        if (at >= 0) setFocus(withUrl(url) || opts[0]);
+      });
 
       findInfo({ title: g.name, key: parseName(g.name).key, first: g.first, year: g.year, season: g.season, id: want && want.id && !g.season && want.year === g.year ? want.id : 0 }).then(function (info) {
         if (!document.contains(about)) return;
@@ -1135,8 +2298,10 @@
         if (!r.ok) throw new Error(r.status);
         return r.text();
       }).then(function (html) {
+        return kidCheck(readItems(new DOMParser().parseFromString(html, 'text/html'))).then(function () { return html; });
+      }).then(function (html) {
         var doc = new DOMParser().parseFromString(html, 'text/html');
-        var added = readItems(doc).filter(function (f) { return !items.some(function (x) { return x.u === f.u; }); });
+        var added = fresh(readItems(doc));
         note('další stránka: ' + added.length + ' souborů');
         if (!added.length) { button.textContent = loginLink() ? 'Víc ukáže web až po přihlášení' : 'Víc už toho není'; return; }
         items = items.concat(added);
@@ -1158,7 +2323,7 @@
   function openFilm(film) {
     var query = film.title.replace(/[\/\\]+/g, ' ').trim();
     var want = { q: query };
-    ['t', 'u', 'i', 'd', 's', 'h', 'l', 'id', 'year'].forEach(function (k) { if (film[k]) want[k] = film[k]; });
+    ['t', 'u', 'i', 'd', 's', 'h', 'l', 'id', 'year', 'orig'].forEach(function (k) { if (film[k]) want[k] = film[k]; });
     session(WANT_KEY, JSON.stringify(want));
     session(GROUP_KEY, null);
     session('ptv-last', film.u || film.title);
@@ -1166,11 +2331,536 @@
   }
 
   function filmCard(film) {
-    var c = card({ url: '#', title: film.title + (film.year ? ' (' + film.year + ')' : ''), img: film.poster || film.i });
+    var c = card({ url: '#', title: film.title + (film.year ? ' (' + film.year + ')' : ''), img: film.poster || film.i, src: film.src });
     if (film.poster) c.classList.add('ptv-poster');
     c.setAttribute('data-film', film.u || film.title);
     c.onclick = function (e) { e.preventDefault(); openFilm(film); };
     return c;
+  }
+
+  /* ---------- filtr podle žánru a herce ---------- */
+
+  // Pohádky databáze jako žánr nemá: berou se české rodinné fantasy filmy a filmy se štítkem pohádka.
+  var GENRES = [
+    ['Akční', '28'], ['Dobrodružné', '12'], ['Sci-fi', '878'], ['Fantasy', '14'], ['Komedie', '35'], ['Romantické', '10749'],
+    ['Pohádky', ''], ['Kreslené', '16'], ['Rodinné', '10751'], ['Dokumentární', '99'], ['Horor', '27'], ['Thriller', '53'],
+    ['Krimi', '80'], ['Mysteriózní', '9648'], ['Drama', '18'], ['Historické', '36'], ['Válečné', '10752'], ['Western', '37'], ['Hudební', '10402']
+  ];
+  var RANDOM = 'nahodne';
+  var SORTS = [['Oblíbené', ''], ['Nejlépe hodnocené', 'vote_average.desc'], ['Nejnovější', 'primary_release_date.desc'], ['Náhodně', RANDOM]];
+  var YEARS = [['Kdykoli', '', ''], ['Od roku 2020', '2020', ''], ['2010–2019', '2010', '2019'], ['2000–2009', '2000', '2009'], ['1990–1999', '1990', '1999'], ['1980–1989', '1980', '1989'], ['Starší', '', '1979']];
+  var FACE = 'https://image.tmdb.org/t/p/h632';
+
+  // Otevřený výběr: b = listování { s řazení, g žánr, y období, o původ }, r = číslo náhodného pořadí, g = žánr, p = herec [id, jméno, fotka], s = řazení, n = načtené stránky filmů, q = hledané jméno, m = stránky herců, last = odkud se vrací.
+  function savedFilter() {
+    try { return JSON.parse(session(FILTER_KEY)); } catch (e) { return null; }
+  }
+
+  function openFilter(state, returned) {
+    var old = $('#ptv-filter');
+    if (old) old.parentNode.removeChild(old);
+    state = state || {};
+    session(FILTER_KEY, JSON.stringify(state));
+    var view = el('div', { id: 'ptv-filter' });
+    $('#ptv-app').appendChild(view);
+    setFocus(null);
+    if (state.p) actorFilms(view, state, returned);
+    else if (state.b) browseFilms(view, state, returned);
+    else if (state.g) genreFilms(view, state, returned);
+    else filterMenu(view, state);
+  }
+
+  function closeFilter() {
+    var view = $('#ptv-filter'), state = savedFilter() || {};
+    if (!view) return false;
+    if (state.g || state.p || state.b) {
+      openFilter({ q: state.q, m: state.m, last: state.p ? 'h' + state.p[0] : state.b ? 'Listovat filmy' : state.g });
+      return true;
+    }
+    session(FILTER_KEY, null);
+    view.parentNode.removeChild(view);
+    setFocus($('#ptv-filterbtn') || $('#ptv-q'));
+    return true;
+  }
+
+  // Mřížka, která se doplňuje tlačítkem. load(strana) vrátí { cards, more }.
+  function filterGrid(view, state, key, label, load, ready) {
+    var grid = el('div', { 'class': 'ptv-grid' }), wait = el('div', { 'class': 'ptv-hint' }), page = 0, seen = {};
+    var next = el('button', { 'class': 'ptv-btn', onclick: function () { more(page + 1); } });
+    [grid, wait, el('div', { 'class': 'ptv-foot' }, [next])].forEach(function (n) { view.appendChild(n); });
+
+    function more(to) {
+      var asks = [], first = !page, pressed = current === next;
+      for (var i = page + 1; i <= to; i++) asks.push(load(i));
+      wait.style.display = '';
+      wait.textContent = 'Načítám…';
+      next.style.display = 'none';
+      Promise.all(asks).then(function (parts) {
+        if (!document.contains(grid)) return;
+        var cards = [], last = parts[parts.length - 1].more;
+        parts.forEach(function (part) {
+          part.cards.forEach(function (c) {
+            if (seen[c.__id]) return;
+            seen[c.__id] = true;
+            grid.appendChild(c);
+            cards.push(c);
+          });
+        });
+        page = to;
+        state[key] = to;
+        session(FILTER_KEY, JSON.stringify(state));
+        // Dětskému profilu může z celé stránky nezbýt nic.
+        if (!cards.length && last && to < 3) { more(to + 1); return; }
+        next.textContent = label;
+        next.style.display = last ? '' : 'none';
+        wait.textContent = 'Nic jsem nenašel.';
+        wait.style.display = grid.firstChild ? 'none' : '';
+        if (scope() !== $('#ptv-filter')) return;
+        if (first) ready(cards);
+        else if (cards[0] && (pressed || !current || !visible(current))) setFocus(cards[0]);
+      }).catch(function (e) {
+        note('CHYBA filtru: ' + e.message);
+        if (!document.contains(grid)) return;
+        wait.textContent = e.message === '404' ? 'Tento výběr databáze filmů zatím nenabízí.' : 'Výběr se teď nepodařilo načíst.';
+        next.textContent = 'Zkusit znovu';
+        next.style.display = '';
+        if (scope() === $('#ptv-filter') && (!current || !visible(current))) setFocus(next);
+      });
+    }
+    more(state[key] || 1);
+  }
+
+  // Označí film, od kterého se uživatel vrátil, jinak první.
+  function focusFilm(view, returned) {
+    return function (cards) {
+      var last = returned && session('ptv-last'), match = last && cards.filter(function (c) { return hasFilm(c, last); })[0];
+      if (current && visible(current)) return;
+      setFocus(match || cards[0] || null);
+      if (!match) view.scrollTop = 0;
+    };
+  }
+
+  // Filmy z databáze převede na karty. Dětský profil dostane jen ty, které mu věkem patří.
+  function filterCards(list, size) {
+    list = list.filter(function (m) { return !m.adult && /[a-z]/i.test(m.title || '') && !/[\u0400-\u04ff\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af]/.test(m.title); });
+    return (kid() ? Promise.all(list.map(function (m) { return ageById('movie', m.id); })) : Promise.resolve(null)).then(function (found) {
+      return list.filter(function (m, i) { return !found || suits(found[i]); }).map(function (m) {
+        var film = tmdbItem(m);
+        film.poster = film.poster.replace('/w500/', '/' + (size || 'w342') + '/');
+        film.genres = GENRES.filter(function (g) { return g[1] && (m.genre_ids || []).indexOf(+g[1]) >= 0; }).slice(0, 3).map(function (g) { return g[0].toLowerCase(); }).join(', ');
+        var c = filmCard(film);
+        c.classList.add('ptv-poster');
+        c.__id = m.id;
+        c.__film = film;
+        $('.ptv-t', c).textContent = film.title;
+        if (film.year) $('.ptv-img', c).appendChild(el('span', { 'class': 'ptv-tag', style: 'right:calc(.4*var(--u))', text: String(film.year) }));
+        return c;
+      });
+    });
+  }
+
+  function genresFor() { return GENRES.filter(function (g) { return !kid() || kid() === 17 || !/^(27|53|80|10752)$/.test(g[1]); }); }
+  function genreOf(name) { return GENRES.filter(function (g) { return g[0] === name; })[0]; }
+
+  // Jedna stránka filmů z databáze. how: s = řazení, y = období, o = původ. Vrátí { list, total }.
+  function discover(genre, how, page) {
+    var asks = !genre ? [{}] : genre[1] ? [{ with_genres: genre[1] }] : [{ with_genres: '10751,14', with_original_language: 'cs' }, { with_keywords: '3205|179411' }];
+    if (how.o && genre && !genre[1]) asks.pop();
+    var years = YEARS.filter(function (y) { return y[0] === how.y; })[0] || YEARS[0], sort = how.s || 'popularity.desc', today = new Date().toISOString().slice(0, 10);
+    return Promise.all(asks.map(function (ask) {
+      var q = { page: page, sort_by: sort, include_adult: 'false' }, best = sort === 'vote_average.desc';
+      Object.keys(ask).forEach(function (k) { q[k] = ask[k]; });
+      if (how.o) q.with_original_language = 'cs';
+      // Málo hlasů = náhodné hodnocení, proto je u nejlépe hodnocených hranice vyšší.
+      q['vote_count.gte'] = q.with_original_language ? (best ? 20 : 5) : best ? (genre && genre[1] === '99' ? 100 : 300) : genre && genre[1] === '99' || sort === 'primary_release_date.desc' ? 30 : 100;
+      if (years[1]) q['primary_release_date.gte'] = years[1] + '-01-01';
+      if (years[2]) q['primary_release_date.lte'] = years[2] + '-12-31';
+      else if (sort === 'primary_release_date.desc') q['primary_release_date.lte'] = today;
+      if (kid() && kid() !== 17) { q.certification_country = 'DE'; q['certification.lte'] = kid() <= 7 ? '6' : '12'; }
+      return tmdb('discover/movie', q);
+    })).then(function (found) {
+      var list = [];
+      for (var i = 0; i < 20; i++) found.forEach(function (d) { if (d.results && d.results[i] && d.results[i].poster_path) list.push(d.results[i]); });
+      return { list: list, total: Math.min(50, Math.max.apply(null, found.map(function (d) { return d.total_pages || 0; }))) };
+    });
+  }
+
+  function genreFilms(view, state, returned) {
+    var genre = genreOf(state.g) || GENRES[0];
+    note('filtr: žánr');
+    view.appendChild(el('h1', { text: genre[0] }));
+    filterGrid(view, state, 'n', 'Další filmy', function (page) {
+      return discover(genre, {}, page).then(function (found) {
+        return filterCards(found.list).then(function (cards) { return { cards: cards, more: page < found.total }; });
+      });
+    }, focusFilm(view, returned));
+  }
+
+  function surprise(state, how) {
+    openFilter({ b: { s: RANDOM, g: how.g, y: how.y, o: how.o }, r: 1 + Math.floor(Math.random() * 9000), q: state.q, m: state.m });
+  }
+
+  // Listování: dole řada plakátů bez konce, nahoře popis filmu, na kterém se právě stojí.
+  function browseFilms(view, state, returned) {
+    var how = state.b, seed = state.r || 1, page = 0, busy = false, left = true, cards = [], shown = null, timer = 0;
+    var back = el('div', { 'class': 'ptv-browseback' }), about = el('div', { 'class': 'ptv-browsefilm' }), line = el('div', { 'class': 'ptv-line' });
+    note('filtr: listování');
+    function again(change) {
+      var next = { s: how.s, g: how.g, y: how.y, o: how.o };
+      Object.keys(change).forEach(function (k) { next[k] = change[k]; });
+      openFilter({ b: next, r: state.r, q: state.q, m: state.m });
+    }
+    function pick(label, key, list) {
+      var now = list.filter(function (x) { return x[1] === (how[key] || ''); })[0] || list[0];
+      return el('button', { 'class': 'ptv-btn', text: label + ': ' + now[0], onclick: function () {
+        openMenu([[label, list.map(function (x) {
+          return [x[0], function () { var change = {}; change[key] = x[1]; if (x[1] === RANDOM) surprise(state, how); else again(change); }, x === now];
+        })]]);
+        $('#ptv-menu').classList.add('ptv-pickmenu');
+        setFocus($('#ptv-menu .ptv-on'));
+      } });
+    }
+    var tools = el('div', { 'class': 'ptv-browsetools' }, [
+      pick('Řadit', 's', SORTS),
+      pick('Žánr', 'g', [['Vše', '']].concat(genresFor().map(function (g) { return [g[0], g[0]]; }))),
+      pick('Období', 'y', YEARS.map(function (y) { return [y[0], y[1] || y[2] ? y[0] : '']; })),
+      pick('Původ', 'o', [['Celý svět', ''], ['České filmy', 'cs']]),
+      el('button', { 'class': 'ptv-btn', text: 'Překvap mě', onclick: function () { surprise(state, how); } })
+    ]);
+    view.classList.add('ptv-browse');
+    [back, tools, about, line].forEach(function (n) { view.appendChild(n); });
+    say('Načítám…');
+
+    function say(text, retry) {
+      while (about.firstChild) about.removeChild(about.firstChild);
+      about.appendChild(el('div', { 'class': 'ptv-hint', text: text }));
+      if (retry) about.appendChild(el('button', { 'class': 'ptv-btn', text: 'Zkusit znovu', onclick: function () { say('Načítám…'); more(1); } }));
+    }
+
+    function show(c) {
+      var film = c.__film, name = el('h1', { text: film.title });
+      if (cards.indexOf(c) > cards.length - 8) more(page + 1);
+      if (shown === c) return;
+      shown = c;
+      while (about.firstChild) about.removeChild(about.firstChild);
+      if (film.title.length > 34) name.className = 'ptv-long';
+      [name, metaLine(film, film.year, 0), el('p', { 'class': 'ptv-about', text: shorten(film.text || 'Český popis v databázi chybí.', 300) })].forEach(function (n) { about.appendChild(n); });
+      // Při rychlém listování se velké obrázky nenačítají.
+      clearTimeout(timer);
+      timer = setTimeout(function () { back.style.backgroundImage = film.back ? 'url("' + film.back + '")' : ''; }, 250);
+    }
+
+    function load(n) {
+      if (how.s !== RANDOM) return discover(genreOf(how.g), how, n);
+      // Náhodné pořadí je dané číslem r, aby po návratu z filmu zůstalo stejné. 53 projde každou stránku právě jednou.
+      var popular = { y: how.y, o: how.o };
+      return discover(genreOf(how.g), popular, 1).then(function (first) {
+        if (n > first.total) return { list: [], total: first.total };
+        return discover(genreOf(how.g), popular, (seed + n * 53) % first.total + 1);
+      }).then(function (found) {
+        function mix(m) { return m.id * seed % 9973; }
+        found.list.sort(function (a, b) { return mix(a) - mix(b) || a.id - b.id; });
+        return found;
+      });
+    }
+
+    function more(to) {
+      if (busy || !left || to <= page) return;
+      var asks = [], first = !cards.length;
+      busy = true;
+      for (var i = page + 1; i <= to; i++) asks.push(load(i));
+      Promise.all(asks).then(function (parts) {
+        return Promise.all(parts.map(function (part) { return filterCards(part.list, 'w185'); })).then(function (rows) {
+          if (!document.contains(line)) return;
+          var added = [];
+          rows.forEach(function (row) {
+            row.forEach(function (c) {
+              if (cards.some(function (x) { return x.__id === c.__id; })) return;
+              c.__show = function () { show(c); };
+              var open = c.onclick;
+              // Na telefonu první klepnutí ukáže popis, druhé film otevře.
+              c.onclick = function (e) {
+                if (shown !== c) { e.preventDefault(); setFocus(c); } else open(e);
+              };
+              cards.push(c);
+              added.push(c);
+              line.appendChild(c);
+            });
+          });
+          busy = false;
+          page = to;
+          left = page < parts[parts.length - 1].total;
+          state.n = page;
+          session(FILTER_KEY, JSON.stringify(state));
+          if (!added.length && left && page < 5) { more(page + 1); return; }
+          if (!cards.length) { say('Takové filmy databáze nemá. Zkuste jiný výběr.'); rest(tools.firstChild); return; }
+          if (!first) return;
+          var last = returned && session('ptv-last');
+          var start = last && cards.filter(function (c) { return hasFilm(c, last); })[0] || cards[0];
+          rest(start);
+          if (!shown) show(start);
+        });
+      }).catch(function (e) {
+        busy = false;
+        note('CHYBA listování: ' + e.message);
+        if (!document.contains(line) || cards.length) return;
+        say(e.message === '404' ? 'Tento výběr databáze filmů zatím nenabízí.' : 'Filmy se teď nepodařilo načíst.', true);
+        rest($('button', about));
+      });
+    }
+
+    // Zvýraznění přesune jen tehdy, když uživatel mezitím nikam nepřešel.
+    function rest(node) { if (scope() === view && (!current || !document.contains(current) || !visible(current))) setFocus(node); }
+    more(state.n || 1);
+  }
+
+  function actorFilms(view, state, returned) {
+    var who = state.p, all = null, count = el('div', { 'class': 'ptv-hint', text: ' ' });
+    note('filtr: herec');
+    var face = el('div', { 'class': 'ptv-actor' });
+    if (who[2]) face.style.backgroundImage = 'url("' + FACE + who[2] + '")';
+    var sorts = [['', 'Nejnovější'], ['z', 'Nejznámější']].map(function (s) {
+      return el('button', { 'class': 'ptv-btn' + ((state.s || '') === s[0] ? ' ptv-on' : ''), text: s[1], onclick: function () {
+        if ((state.s || '') !== s[0]) openFilter({ p: who, s: s[0], q: state.q, m: state.m });
+      } });
+    });
+    view.appendChild(el('div', { 'class': 'ptv-actorhead' }, [face, el('div', {}, [el('h1', { text: who[1] }), count, el('div', {}, sorts)])]));
+
+    function films() {
+      if (all) return all;
+      all = tmdb('person/' + who[0] + '/movie_credits').then(function (data) {
+        var today = new Date().toISOString().slice(0, 10), used = {};
+        var list = (data.cast || []).filter(function (m) {
+          // Vynechá filmy, které ještě nevyšly, a dokumenty, kde vystupuje sám za sebe.
+          if (used[m.id] || m.adult || !m.release_date || m.release_date > today || !/[a-z]/i.test(m.title || '') || /^(self|himself|herself)\b|archive footage/i.test(m.character || '')) return false;
+          return used[m.id] = true;
+        }).sort(function (a, b) {
+          return state.s ? (b.vote_count || 0) - (a.vote_count || 0) : a.release_date < b.release_date ? 1 : a.release_date > b.release_date ? -1 : 0;
+        });
+        if (!kid() && list.length) count.textContent = 'Počet filmů: ' + list.length;
+        return list;
+      });
+      all.catch(function () { all = null; });
+      return all;
+    }
+    filterGrid(view, state, 'n', 'Další filmy', function (page) {
+      return films().then(function (list) {
+        return filterCards(list.slice((page - 1) * 21, page * 21)).then(function (cards) { return { cards: cards, more: list.length > page * 21 }; });
+      });
+    }, focusFilm(view, returned));
+  }
+
+  function personCard(m, state) {
+    var c = card({ url: '#', title: m.name, img: m.profile_path ? FACE + m.profile_path : '' });
+    c.classList.add('ptv-poster');
+    c.setAttribute('data-film', 'h' + m.id);
+    c.__id = m.id;
+    if (!m.profile_path) $('.ptv-img', c).appendChild(el('b', { 'class': 'ptv-noface', text: m.name.charAt(0) }));
+    c.onclick = function (e) { e.preventDefault(); openFilter({ p: [m.id, m.name, m.profile_path || ''], q: state.q, m: state.m }); };
+    return c;
+  }
+
+  function filterMenu(view, state) {
+    var people = el('div', {}), title = el('div', { 'class': 'ptv-h' }), back = state.last;
+    var input = el('input', { id: 'ptv-actor', type: 'text', placeholder: 'Jméno herce nebo herečky', autocomplete: 'off', enterkeyhint: 'search' });
+    input.value = state.q || '';
+    input.__submit = function () { find(input.value); };
+    var ideas = [
+      el('button', { 'class': 'ptv-btn', text: 'Listovat filmy', onclick: function () { openFilter({ b: {}, q: state.q, m: state.m }); } }),
+      el('button', { 'class': 'ptv-btn', text: 'Překvap mě', onclick: function () { surprise(state, {}); } })
+    ];
+    var genres = genresFor().map(function (g) {
+      return el('button', { 'class': 'ptv-btn', text: g[0], onclick: function () { openFilter({ g: g[0], q: state.q, m: state.m }); } });
+    });
+    [
+      el('h1', { text: 'Filtr' }),
+      el('div', { 'class': 'ptv-h', text: 'Nevíte, na co se dívat?' }), el('div', { 'class': 'ptv-chips' }, ideas),
+      el('div', { 'class': 'ptv-h', text: 'Podle žánru' }), el('div', { 'class': 'ptv-chips' }, genres),
+      el('div', { 'class': 'ptv-h', text: 'Podle herce' }),
+      el('div', { 'class': 'ptv-find' }, [input, micButton(find), el('button', { 'class': 'ptv-btn', text: 'Hledat', onclick: input.__submit })]),
+      title, people
+    ].forEach(function (n) { view.appendChild(n); });
+    setFocus(ideas.concat(genres).filter(function (b) { return b.textContent === back; })[0] || ideas[0]);
+    if (!back) view.scrollTop = 0;
+    list();
+
+    function find(text) {
+      state.q = text.replace(/\s+/g, ' ').trim().slice(0, 100);
+      state.m = 1;
+      back = null;
+      input.value = state.q;
+      session(FILTER_KEY, JSON.stringify(state));
+      setFocus(input);
+      list(true);
+    }
+
+    function list(jump) {
+      var start = current;
+      while (people.firstChild) people.removeChild(people.firstChild);
+      // Nová mřížka patří do nového obalu, aby se do ní nepletla předchozí odpověď.
+      var box = el('div', {});
+      people.appendChild(box);
+      title.textContent = state.q ? 'Nalezení herci' : 'Oblíbení herci';
+      filterGrid(box, state, 'm', 'Další herci', function (page) {
+        if (state.q) return tmdb('search/person', { query: state.q, page: page }).then(function (data) {
+          return { cards: actors(data.results || []).map(draw), more: data.total_pages > page && page < 20 };
+        });
+        // Oblíbených je hodně neznámých, zůstanou jen ti ze známějších filmů.
+        return Promise.all([page * 3 - 2, page * 3 - 1, page * 3].map(function (n) { return tmdb('person/popular', { page: n }); })).then(function (parts) {
+          var found = actors(parts.reduce(function (sum, d) { return sum.concat(d.results || []); }, [])).filter(function (m) { return m.profile_path; });
+          var known = found.filter(function (m) { return (m.known_for || []).some(function (f) { return f.vote_count >= 1000; }); });
+          return { cards: (known.length ? known : found).map(draw), more: page < 10 };
+        });
+      }, function (cards) {
+        var match = back && cards.filter(function (c) { return hasFilm(c, back); })[0];
+        if (current !== start && current && visible(current)) return;
+        if (match) setFocus(match);
+        else if (jump && cards[0]) setFocus(cards[0]);
+      });
+    }
+
+    function draw(m) { return personCard(m, state); }
+    function actors(all) {
+      return all.filter(function (m) { return !m.adult && /[a-z]/i.test(m.name || '') && (!m.known_for_department || m.known_for_department === 'Acting'); });
+    }
+  }
+
+  /* ---------- hledání, když celý název nic nenajde ---------- */
+
+  // „(ne)zdary“ píšou lidé jako „nezdary“, dvojtečky a pomlčky nepíšou vůbec.
+  function cleanName(text) {
+    return text.replace(/\(([^()\s]+)\)(?=[^\s])/g, '$1').replace(/['’`]/g, '').replace(/[^0-9A-Za-z\u00c0-\u024f]+/g, ' ').trim();
+  }
+
+  function keyWords(text) {
+    var info = parseName(cleanName(text)), words = (info.key || plain(cleanName(text))).split(' ').filter(Boolean);
+    var strong = words.filter(function (w) { return w.length > 2 && !/^(the|and)$/.test(w) || /^\d+$/.test(w); });
+    return strong.length ? strong : words;
+  }
+
+  // Snese překlep v jednom písmenu a jinou koncovku.
+  function alikeWord(a, b) {
+    if (a === b) return true;
+    if (/\d/.test(a + b) || Math.min(a.length, b.length) < 4) return false;
+    var same = 0, short = Math.min(a.length, b.length), long = Math.max(a.length, b.length);
+    while (same < short && a[same] === b[same]) same++;
+    if (long - short <= 3 && same >= Math.max(4, short - 2)) return true;
+    if (short < 5 || long - short > 1) return false;
+    return a.length === b.length ? a.slice(same + 1) === b.slice(same + 1) : a.length > b.length ? a.slice(same + 1) === b.slice(same) : a.slice(same) === b.slice(same + 1);
+  }
+
+  // Jaká část slov názvu je ve jménu souboru, 0 až 1. Jiný díl nebo jiný rok = 0, při loose na nich nezáleží.
+  function likeness(file, name, year, loose) {
+    var info = parseName(file), words = keyWords(name), key = info.key.split(' ');
+    if (!loose && year && info.year && !info.season && Math.abs(year - info.year) > 1) return 0;
+    var have = plain(cleanName(file)).split(' ').map(function (w, i) { return i && ROMAN[w] || w; }).concat(key);
+    var numbers = words.filter(function (w) { return /^\d+$/.test(w); });
+    if (!loose && numbers.some(function (w) { return have.indexOf(w) < 0; })) return 0;
+    if (!loose && !numbers.length && !info.season && key.length > 1 && /^[2-9]$/.test(key[key.length - 1])) return 0;
+    return words.filter(function (w) { return have.some(function (h) { return alikeWord(w, h); }); }).length / words.length;
+  }
+
+  // Části názvu kolem dvojtečky nebo pomlčky.
+  function nameParts(text) {
+    return text.split(/\s*[:–—]\s*|\s+-\s+/).map(cleanName).filter(function (p, i, all) { return all.length > 1 && p.length > 2; });
+  }
+
+  // Je soubor opravdu hledaný film? names = známé názvy, první je hledaný text.
+  function isHit(file, names, year) {
+    var info = parseName(file), sure = !!year && info.year && Math.abs(year - info.year) <= 1;
+    if (year && info.year && !info.season && !sure) return false;
+    if (wsFits(file, parseName(names[0]).title || names[0])) return true;
+    return names.some(function (name) {
+      var n = keyWords(name).length, part = likeness(file, name, year);
+      if (sure && nameParts(name).some(function (p, i) { var k = parseName(p).key; return k === info.key || !i && year === info.year && info.key.indexOf(k + ' ') === 0; })) return true;
+      // V souboru bývá jen začátek dlouhého názvu. Bez roku musí mít aspoň tři slova.
+      if ((parseName(cleanName(name)).key + ' ').indexOf(info.key + ' ') === 0 && keyWords(info.key).length >= (sure ? 2 : 3)) return true;
+      if (n < 2) return !!info.key && info.key === parseName(cleanName(name)).key;
+      return part === 1 || n > 3 && part >= 0.75 || sure && part >= 0.6;
+    });
+  }
+
+  // Začátek dlouhého názvu: polovina slov, aspoň dvě.
+  function nameStart(text) {
+    var words = cleanName(text).split(' ');
+    while (words.length > 2 && words.filter(function (w) { return w.length > 2; }).length > Math.max(2, Math.ceil(keyWords(text).length / 2))) words.pop();
+    while (words.length > 1 && words[words.length - 1].length < 3) words.pop();
+    return words.join(' ');
+  }
+
+  // Co ještě zkusit napsat do hledání, od nejpřesnějšího.
+  function otherNames(names) {
+    var list = names.map(cleanName);
+    names.forEach(function (n) { list = list.concat(nameParts(n).filter(function (p) { return p.indexOf(' ') > 0 || p.length > 5; })); });
+    list = list.concat(names.map(nameStart));
+    names.forEach(function (n) {
+      var words = cleanName(n).split(' ').filter(function (w) { return w.length > 2; });
+      var longest = words.slice().sort(function (a, b) { return b.length - a.length; }).slice(0, 2);
+      if (words.length > 2) list.push(words.filter(function (w) { return longest.indexOf(w) >= 0; }).join(' '));
+    });
+    return list.filter(function (x, i) { return x && list.indexOf(x) === i; }).slice(0, 7);
+  }
+
+  function savedRescue(query) {
+    try { var r = JSON.parse(session(RESCUE_KEY)); return r && r.q === query ? r : null; } catch (e) { return null; }
+  }
+
+  // Když mezi nálezy hledaný film není, zkusí původní název, části názvu a hlavní slova.
+  function rescue(query, files) {
+    var want = null, year = 0, names = [query], similar = [], hits = [];
+    try { want = JSON.parse(session(WANT_KEY)); } catch (e) { /* nic nečeká */ }
+    if (!want || want.q !== query) want = null;
+    if (want && want.id) year = want.year || 0;
+    if (want && want.orig) names.push(want.orig);
+    if (want && want.u || savedRescue(query) || files.some(function (f) { return isHit(f.t, names, year); })) return Promise.resolve();
+    session(RESCUE_KEY, null);
+    note('celý název nic nenašel, zkouším podobné');
+
+    function sort(list) {
+      list.forEach(function (f) {
+        if (isHit(f.t, names, year)) hits.push(f);
+        else if (names.some(function (n) { return likeness(f.t, n, year, true) >= 0.5; })) similar.push(f);
+      });
+    }
+    // Napsaný název si nechá doplnit z databáze filmů, ta překlepy a neúplné názvy snese.
+    var ask = names.length > 1 || want && want.id || !hasTmdb() || parseName(query).season ? Promise.resolve() : tmdb('search/movie', { query: cleanName(query) }).then(function (data) {
+      var film = (data.results || [])[0];
+      if (film) [film.title, film.original_title].forEach(function (n) { if (n && /[a-z]/i.test(n) && names.indexOf(n) < 0) names.push(n); });
+    }).catch(function () { /* bez databáze zbývá napsaný název */ });
+    var work = ask.then(function () {
+      var tries = otherNames(names), found = '';
+      function webshare(i) {
+        if (wsState() !== 'vip' || i >= tries.length) return Promise.resolve();
+        return wsFind(tries[i]).then(function (list) {
+          sort(list);
+          if (hits.length) { found = tries[i]; return null; }
+          return webshare(i + 1);
+        });
+      }
+      // Přehraj.to při mnoha dotazech za sebou odmítá odpovídat, proto nejvýš dva.
+      function site(list) {
+        if (noSite() || !list.length) return Promise.resolve();
+        return fetch('/hledej/' + encodeURIComponent(list[0]), { credentials: 'same-origin' }).then(function (r) {
+          if (!r.ok) throw new Error(r.status);
+          return r.text();
+        }).then(function (html) {
+          var before = hits.length;
+          sort(readItems(new DOMParser().parseFromString(html, 'text/html')));
+          return hits.length > before ? null : site(list.slice(1));
+        }).catch(function (e) { note('CHYBA dalšího hledání: ' + e.message); });
+      }
+      return webshare(0).then(function () {
+        // Nejdřív začátek názvu, potom původní název.
+        var rest = [nameStart(query), names[1] ? cleanName(names[1]) : '', cleanName(query)].concat(tries).filter(function (t, i, all) { return t && plain(t) !== plain(query) && all.indexOf(t) === i; });
+        return site(found && plain(found) !== plain(query) ? [found] : rest.slice(0, 2));
+      });
+    });
+    var late = new Promise(function (done) { setTimeout(done, 15000); });
+    return Promise.race([work, late]).then(function () {
+      var used = {}, list = (hits.length ? hits : similar).filter(function (f) { if (used[f.u]) return false; return used[f.u] = true; }).slice(0, 60);
+      note('podobné názvy: ' + (hits.length ? 'nalezeno souborů ' : 'jen přibližné soubory ') + list.length);
+      session(RESCUE_KEY, JSON.stringify({ q: query, names: names, items: list }));
+    });
   }
 
   /* ---------- seznamy webu ---------- */
@@ -1365,17 +3055,14 @@
   }
 
   function buildHome(body) {
+    if (kid()) { buildKidHome(body); return; }
     var watched = load(HISTORY_KEY), searches = load(SEARCH_KEY);
     var top = el('div', {}), lines = el('div', {}), rest = el('div', {});
-    [top, lines, rest].forEach(function (n) { body.appendChild(n); });
+    var tips = el('div', {});
+    [top, lines, tips, rest].forEach(function (n) { if (n) body.appendChild(n); });
 
     if (watched.length) {
-      addLine(lines, 'Pokračovat ve sledování', oncePerShow(watched, function (h) { return parseName(h.title); }).slice(0, 12).map(function (h) {
-        var info = parseName(h.title);
-        var c = card({ url: h.url, title: info.season ? info.title + ' S' + two(info.season) + 'E' + two(info.episode) : info.title || h.title, img: h.img, left: time(h.pos) + ' / ' + time(h.dur), progress: Math.round(h.pos / h.dur * 100) });
-        if (hasTmdb()) findInfo(info).then(function (i) { if (i && i.back) $('.ptv-img', c).style.backgroundImage = 'url("' + i.back + '")'; });
-        return c;
-      }));
+      watchedLine(lines, watched, 'Pokračovat ve sledování');
     }
 
     function welcome() {
@@ -1419,12 +3106,339 @@
         return el('button', { 'class': 'ptv-btn', text: q, onclick: function () { search(q); } });
       }));
     }
-    if (signedIn()) {
+    if (profiles().length > 1 && seenBefore().length) watchedLine(lines, seenBefore(), 'Historie přehrávání');
+    tipsLine(tips);
+    if (noSite()) {
+      note('hledá se jen na Webshare');
+    } else if (signedIn()) {
       addSection(lines, '/nejsledovanejsi-online-videa');
-      addSection(lines, '/profil/prehrana-videa');
+      // Historie na webu je společná pro celý účet, s více profily má každý svou.
+      if (profiles().length < 2) addSection(lines, '/profil/prehrana-videa');
     } else {
-      lines.appendChild(el('div', { 'class': 'ptv-hint', text: 'Po přihlášení tu uvidíte historii přehrávání a videa, která právě sledují ostatní.' }));
+      lines.appendChild(el('div', { 'class': 'ptv-hint', text: 'Přihlášení k Přehraj.to a Webshare najdete nahoře pod tlačítkem Účty.' }));
     }
+  }
+
+  /* ---------- správa v mobilu ---------- */
+
+  // Se správou se vyměňují profily, počty přehrání, stav účtů a záznam. Názvy filmů, hledání, hesla ani PIN zařízení neopustí.
+  function paired() { return !!load(PAIR_KEY)[0]; }
+  function askServer(action, data) {
+    return fetch(MANAGER + '/tv/' + action, {
+      method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (load(PAIR_KEY)[0] || '') }, body: JSON.stringify(data)
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (answer) {
+        if (r.ok) return answer;
+        var e = new Error(answer.chyba || 'Správa teď neodpovídá, zkuste to za chvíli.');
+        e.code = r.status;
+        throw e;
+      });
+    });
+  }
+
+  function monthly() {
+    var months = {}, now = new Date(), from = new Date(now.getFullYear(), now.getMonth() - 5, 1).getTime();
+    load(STATS_KEY).forEach(function (x) {
+      if (x[2] < from) return;
+      var d = new Date(x[2]), id = d.getFullYear() + '-' + two(d.getMonth() + 1), m = months[id] || (months[id] = { id: id, w: 0, p: 0, chybi: 0, jazyk: 0 });
+      m[x[1]]++;
+      if (x[3] === 'chybi' || x[3] === 'jazyk') m[x[3]]++;
+    });
+    return Object.keys(months).map(function (id) { return months[id]; });
+  }
+
+  var syncing = null, syncTimer = 0;
+  function syncSoon(wait) {
+    if (!paired()) return;
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(sync, wait || 1500);
+  }
+
+  function sync() {
+    if (!paired() || syncing) return syncing || Promise.resolve(false);
+    if (mode === 'player') { syncSoon(60000); return Promise.resolve(false); }
+    var sent = profiles(), gone = load(REMOVED_KEY), off = [load(OFF_KEY)[0] ? 1 : 0, load(OFF_TIME)[0] || 0], token = load(PAIR_KEY)[0];
+    syncing = boxKey().then(function (key) { return askServer('sladit', {
+      profily: sent.concat(gone.map(function (g) { return { id: g[0], d: 1, m: g[1] }; })),
+      vypnuto: { on: !!off[0], m: off[1] },
+      stav: { verze: VERSION, webshare: wsState(), prehrajto: signedIn(), mesice: monthly(), klic: key, chyby: load(WRONG_KEY) },
+      zaznam: load(LOG_COPY).join('\n')
+    }); }).then(function (answer) {
+      syncing = null;
+      if (load(PAIR_KEY)[0] !== token) return false;
+      store(PAIR_KEY, [token, answer.rodina, Date.now(), answer.pozastaveno ? 1 : 0]);
+      takeOver(answer, sent, gone, off);
+      openMail(answer.zpravy);
+      return true;
+    }).catch(function (e) {
+      syncing = null;
+      note('CHYBA správy: ' + (e.code || 'bez spojení'));
+      if (e.code === 401 && load(PAIR_KEY)[0] === token) { store(PAIR_KEY, []); note('rodina odhlášena správcem'); lockOut(); }
+      return false;
+    });
+    return syncing;
+  }
+
+  // Slovo serveru platí, jen co se mezitím změnilo tady, počká na příští spojení.
+  function takeOver(answer, sent, gone, off) {
+    var before = JSON.stringify(profiles()), limit = kid(), me = profile().id, chosen = session(PROFILE_KEY), wasOff = noSite();
+    var stamp = {}, dead = {}, list = [];
+    sent.forEach(function (p) { stamp[p.id] = p.m || 0; });
+    load(REMOVED_KEY).forEach(function (g) { dead[g[0]] = true; });
+    var mine = profiles().filter(function (p) { return stamp[p.id] === undefined || (p.m || 0) !== stamp[p.id]; });
+    answer.profily.forEach(function (p) {
+      if (p.d) PERSONAL.forEach(function (k) { try { localStorage.removeItem(own(k, p.id)); } catch (e) { /* nedostupné úložiště */ } });
+      else if (!dead[p.id]) list.push(mine.filter(function (x) { return x.id === p.id; })[0] || p);
+    });
+    mine.forEach(function (p) { if (!list.some(function (x) { return x.id === p.id; })) list.push(p); });
+    store(REMOVED_KEY, load(REMOVED_KEY).filter(function (g) { return !gone.some(function (x) { return x[0] === g[0]; }); }));
+    if (list.length) store(PROFILES_KEY, list);
+    if ((load(OFF_TIME)[0] || 0) === off[1]) {
+      store(OFF_KEY, answer.vypnuto.on ? [1] : []);
+      store(OFF_TIME, [answer.vypnuto.m]);
+    }
+    if (!list.some(function (p) { return p.id === me; })) {
+      // Profil, který zrovna běží, správce smazal.
+      session(PROFILE_KEY, null);
+      if (mode === 'app' && !load(PAIR_KEY)[3]) { var app = $('#ptv-app'); if (app) app.parentNode.removeChild(app); if (mustChoose()) openWho(); else { closeWho(); route(); } }
+    } else if (!chosen && list.length > 1 && $('#ptv-app')) session(PROFILE_KEY, me);
+    if (wasOff !== noSite()) { [SERIES_KEY, GROUP_KEY, WANT_KEY].forEach(function (k) { session(k, null); }); store(TIPS_KEY, []); }
+    if (before !== JSON.stringify(profiles())) note('profily převzaty ze správy');
+    fetchPhotos();
+    if ((limit !== kid() || wasOff !== noSite()) && mode === 'app' && $('#ptv-app') && !$('#ptv-who') && !$('#ptv-menu')) visit('/');
+    showPaused();
+  }
+
+  // Po odhlášení rodiny aplikace znovu chce jméno a heslo. Rozehraný film nechá doběhnout.
+  function lockOut() {
+    if (mode === 'player') { setTimeout(function () { if (mustLogin()) lockOut(); }, 60000); return; }
+    if ($('#ptv-menu')) closeMenu();
+    openLogin();
+  }
+
+  // Pozastavený přístup. Bez spojení platí poslední známý stav.
+  function showPaused() {
+    var view = $('#ptv-who'), paused = !!load(PAIR_KEY)[3];
+    if (!paused) {
+      if (view && view.__paused) { closeWho(); if ($('#ptv-app')) ensureFocus(); else if (mustChoose()) openWho(); else route(); }
+      return false;
+    }
+    if (mode === 'player' || view && view.__paused) return true;
+    view = whoScreen('Přístup je pozastavený', [
+      el('div', { 'class': 'ptv-hint', text: 'Pozastavil ho správce rodiny ' + load(PAIR_KEY)[1] + '. Ozvěte se mu prosím.' }),
+      el('div', { 'class': 'ptv-tools' }, [
+        el('button', { 'class': 'ptv-btn', text: 'Zkusit znovu', onclick: sync }),
+        el('button', { 'class': 'ptv-btn', text: 'Ukončit', onclick: askExit })
+      ])
+    ], askExit);
+    view.__paused = true;
+    return true;
+  }
+
+  function openManager(result) {
+    var pair = load(PAIR_KEY);
+    if (!pair[0]) { openLogin(openAccounts); return; }
+    whoScreen('Přihlášení rodiny', [
+      el('div', { 'class': 'ptv-hint ptv-yes', text: '✓ Přihlášeno: ' + pair[1] }),
+      el('div', { 'class': 'ptv-hint', text: (result ? result + ' ' : '') + (pair[2] ? 'Naposledy spojeno ' + new Date(pair[2]).toLocaleString('cs') + '.' : 'Zatím se nespojilo.') }),
+      el('div', { 'class': 'ptv-tools' }, [
+        el('button', { 'class': 'ptv-btn', text: 'Zpět', onclick: openAccounts }),
+        el('button', { 'class': 'ptv-btn', text: 'Spojit teď', onclick: function () { sync().then(function (ok) { if ($('#ptv-who') && paired() && !load(PAIR_KEY)[3]) openManager(ok ? 'Spojení je v pořádku.' : 'Spojení se teď nepovedlo.'); }); } }),
+        el('button', { 'class': 'ptv-btn', text: 'Odhlásit rodinu', onclick: unpair })
+      ])
+    ], openAccounts);
+  }
+
+  function unpair() {
+    openMenu([['', [['Zůstat přihlášeni', function () {}], ['Odhlásit', function () {
+      askServer('odpojit', {}).catch(function (e) { note('CHYBA odpojení: ' + (e.code || 'bez spojení')); });
+      store(PAIR_KEY, []);
+      note('rodina odhlášena');
+      lockOut();
+    }]]]]);
+    var menu = $('#ptv-menu');
+    menu.insertBefore(el('div', { 'class': 'ptv-say', text: 'Aplikace pak bude znovu chtít jméno a heslo od správce. Historie v zařízení zůstane.' }), menu.firstChild);
+  }
+
+  /* ---------- přihlášení rodiny ---------- */
+
+  // Nová aplikace se nejdřív zeptá na jméno a heslo od správce. Kdo ji používal už dřív, může pokračovat bez něj.
+  function mustLogin() {
+    var must = load(MUST_KEY);
+    if (!must.length) {
+      must = [paired() || !(load(HISTORY_KEY).length || load(PROFILES_KEY).length || load(SEARCH_KEY).length || load(STATS_KEY).length || wsState() || signedIn()) ? 1 : 0];
+      store(MUST_KEY, must);
+    }
+    return !!must[0] && !paired();
+  }
+
+  function openLogin(back) {
+    var busy = false, must = !back;
+    function field(hint) { return el('input', { 'class': 'ptv-field', type: 'text', maxlength: '40', placeholder: hint, autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false' }); }
+    var name = field('Jméno rodiny'), secret = field('Heslo od správce');
+    var say = el('div', { 'class': 'ptv-hint', text: 'Jméno a heslo vám dá správce aplikace. Zadávají se jen jednou.' });
+    var send = el('button', { 'class': 'ptv-btn', text: 'Přihlásit rodinu', onclick: submit });
+    whoScreen(must ? 'Vítejte v přehraj-to' : 'Přihlášení rodiny', [
+      say, name, secret,
+      el('div', { 'class': 'ptv-tools' }, [send, el('button', { 'class': 'ptv-btn', text: must ? 'Ukončit' : 'Zpět', onclick: back || askExit })])
+    ], back || askExit).__login = true;
+    name.__down = secret; secret.__down = send;
+    name.__submit = function () { setFocus(secret); secret.focus(); };
+    secret.__submit = submit;
+    setFocus(name);
+
+    function submit() {
+      if (busy) return;
+      if (!name.value.trim() || !secret.value.trim()) { say.textContent = 'Vyplňte jméno i heslo.'; setFocus(name.value.trim() ? secret : name); return; }
+      busy = true;
+      say.textContent = 'Přihlašuji…';
+      askServer('prihlasit', { jmeno: name.value, heslo: secret.value, nazev: 'Televize Samsung' }).then(function (answer) {
+        if (load(FAMILY_KEY)[0] && load(FAMILY_KEY)[0] !== answer.id) forgetFamily();
+        store(FAMILY_KEY, [answer.id]);
+        store(PAIR_KEY, [answer.klic, answer.rodina, 0, 0]);
+        store(MUST_KEY, [1]);
+        note('rodina přihlášena');
+        return sync().then(function () {
+          if (load(PAIR_KEY)[3]) return;
+          loginDone(answer.rodina, function () {
+            closeWho();
+            // Poprvé si rodina rovnou založí profily.
+            if (must && (mustChoose() || profiles().length < 2)) { session(PROFILE_KEY, null); openWho(); }
+            else if ($('#ptv-app')) openAccounts(); else route();
+          });
+        });
+      }).catch(function (e) {
+        busy = false;
+        note('CHYBA přihlášení rodiny: ' + (e.code || 'bez spojení'));
+        say.textContent = e.code ? e.message : 'Přihlášení teď neodpovídá. Zkontrolujte internet a zkuste to za chvíli.';
+        if (document.contains(secret)) setFocus(secret);
+      });
+    }
+  }
+
+  function loginDone(family, next) {
+    whoScreen('Přihlášení potvrzeno', [
+      el('div', { 'class': 'ptv-hint ptv-yes', text: '✓ Rodina ' + family + ' je přihlášená.' }),
+      el('div', { 'class': 'ptv-tools' }, [el('button', { 'class': 'ptv-btn', text: 'Pokračovat', onclick: next })])
+    ], next);
+  }
+
+  // Jiná rodina nesmí vidět historii té předchozí.
+  function forgetFamily() {
+    profiles().forEach(function (p) { PERSONAL.forEach(function (k) { try { localStorage.removeItem(own(k, p.id)); } catch (e) { /* nedostupné úložiště */ } }); });
+    [PROFILES_KEY, PHOTOS_KEY, REMOVED_KEY, STATS_KEY, PIN_KEY, OFF_KEY, OFF_TIME].forEach(function (k) { store(k, []); });
+    session(PROFILE_KEY, null);
+  }
+
+  /* ---------- účty připojené z mobilu ---------- */
+
+  function toHex(bytes) { return Array.prototype.map.call(new Uint8Array(bytes), function (b) { return ('0' + b.toString(16)).slice(-2); }).join(''); }
+  function fromHex(text) { return new Uint8Array((text.match(/../g) || []).map(function (x) { return parseInt(x, 16); })); }
+  var CURVE = { name: 'ECDH', namedCurve: 'P-256' };
+
+  // Veřejným klíčem telefon zprávu zašifruje, soukromý zůstává jen v tomto zařízení.
+  function boxKey() {
+    var saved = load(BOX_KEY);
+    if (saved[0]) return Promise.resolve(saved[0]);
+    return crypto.subtle.generateKey(CURVE, true, ['deriveKey']).then(function (pair) {
+      return Promise.all([crypto.subtle.exportKey('raw', pair.publicKey), crypto.subtle.exportKey('jwk', pair.privateKey)]);
+    }).then(function (keys) {
+      store(BOX_KEY, [toHex(keys[0]), keys[1]]);
+      return load(BOX_KEY)[0] || '';
+    }).catch(function (e) { note('CHYBA klíče zařízení: ' + e.message); return ''; });
+  }
+  function unseal(text) {
+    return Promise.all([
+      crypto.subtle.importKey('jwk', load(BOX_KEY)[1], CURVE, false, ['deriveKey']),
+      crypto.subtle.importKey('raw', fromHex(text.slice(0, 130)), CURVE, false, [])
+    ]).then(function (keys) {
+      return crypto.subtle.deriveKey({ name: 'ECDH', 'public': keys[1] }, keys[0], { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+    }).then(function (key) {
+      return crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromHex(text.slice(130, 154)) }, key, fromHex(text.slice(154)));
+    }).then(function (plain) { return JSON.parse(decodeURIComponent(toHex(plain).replace(/../g, '%$&'))); });
+  }
+
+  function accountResult(service, ok) {
+    store(WRONG_KEY, load(WRONG_KEY).filter(function (s) { return s !== service; }).concat(ok ? [] : [service]));
+    note((service === 'webshare' ? 'Webshare' : 'Přehraj.to') + ' ze správy: ' + (ok ? 'připojeno' : 'přihlášení se nepovedlo'));
+    syncSoon();
+  }
+
+  function openMail(list) {
+    (list || []).forEach(function (text) {
+      unseal(text).then(function (m) {
+        if (m.k === 'webshare') wsRemote(m.u, m.h);
+        else if (m.k === 'prehrajto') siteRemote(m.u, m.h);
+      }).catch(function (e) { note('CHYBA zprávy ze správy: ' + (e.name || e.message)); });
+    });
+  }
+
+  function wsRemote(who, password) {
+    wsEnter(who, password).then(function () { accountResult('webshare', true); wsChanged(); })
+      .catch(function (e) { note('CHYBA přihlášení k Webshare: ' + e.message); accountResult('webshare', false); });
+  }
+
+  // Odešle obyčejný přihlašovací formulář webu, stejně jako když ho divák vyplní sám.
+  function siteRemote(who, password) {
+    var form = $('form[action*="login-loginForm"]');
+    if (signedIn()) { accountResult('prehrajto', true); return; }
+    if (!form) { accountResult('prehrajto', false); return; }
+    var data = new FormData(form);
+    data.set('email', who);
+    data.set('password', password);
+    data.set('remember_login', 'on');
+    data.set('login', 'Přihlásit se');
+    fetch(form.getAttribute('action'), { method: 'POST', credentials: 'same-origin', body: data }).then(function (r) {
+      if (!r.ok) throw new Error(r.status);
+      return fetch('/', { credentials: 'same-origin' });
+    }).then(function (r) { return r.text(); }).then(function (html) {
+      var ok = !!new DOMParser().parseFromString(html, 'text/html').querySelector('a[href="/profil"]');
+      accountResult('prehrajto', ok);
+      if (ok) reloadWhenIdle();
+    }).catch(function (e) { note('CHYBA přihlášení k Přehraj.to: ' + e.message); accountResult('prehrajto', false); });
+  }
+  // Přihlášení se projeví po novém načtení. Film ani rozepsaný text to nepřeruší.
+  function reloadWhenIdle() {
+    if (mode === 'app' && !$('#ptv-who') && !$('#ptv-menu') && !isTextInput(document.activeElement)) { showCover(); location.reload(); }
+    else setTimeout(reloadWhenIdle, 5000);
+  }
+
+  /* ---------- účty ---------- */
+
+  function siteLogin() {
+    closeWho();
+    var link = loginLink();
+    if (link) link.click();
+    $all('input[name=remember_login]').forEach(function (c) { c.checked = true; });
+    setTimeout(ensureFocus, 400);
+  }
+
+  function openAccounts() {
+    var state = wsState(), inside = signedIn();
+    function button(text, click) { return el('button', { 'class': 'ptv-btn', text: text, onclick: click }); }
+    function account(name, kind, good, status, text, buttons) {
+      return el('div', { 'class': 'ptv-account' }, [
+        el('b', { 'class': kind, text: name }), el('span', { 'class': good ? 'ptv-good' : '', text: status }), el('p', { text: text }), el('div', {}, buttons)
+      ]);
+    }
+    var view = whoScreen('Účty', [
+      el('div', { 'class': 'ptv-accounts' }, [
+        account('Webshare', 'w', state === 'vip', state === 'vip' ? 'Připojeno' : state ? 'Bez předplatného' : 'Nepřipojeno',
+          state === 'vip' ? 'Filmy odtud mají přednost.' : state ? 'Účet nemá platné předplatné VIP, proto se z něj filmy nenabízejí.' : 'S předplatným najde aplikace víc filmů a častěji ve 4K.',
+          [button(state ? 'Odpojit Webshare' : 'Připojit Webshare', state ? wsLogout : wsLogin)]),
+        account('Přehraj.to', 'p', inside && !noSite(), noSite() ? 'Vypnuto' : inside ? 'Přihlášeno' : 'Nepřihlášeno',
+          noSite() ? 'Hledá se jen na Webshare. Zapnete ho v přehledu Odkud se přehrává.' : state === 'vip' ? 'Záloha, když film na Webshare chybí nebo není česky.' : 'Odtud se hledají a přehrávají filmy.',
+          [inside ? null : button('Přihlásit se', siteLogin), button(inside ? 'Můj účet na webu' : 'Celý web', openWeb)])
+      ]),
+      el('div', { 'class': 'ptv-tools' }, [
+        state === 'vip' ? button('Odkud se přehrává', function () { withPin(openStats, openAccounts); }) : null,
+        state === 'vip' ? button('18+', openAdult) : null,
+        button('Přihlášení rodiny', function () { withPin(openManager, openAccounts); }),
+        button('Zpět', leaveWho)
+      ])
+    ], leaveWho);
+    view.__accounts = true;
+    if (state === 'vip') setFocus($all('button', view).pop()); // ať se účet neodpojí omylem
   }
 
   // Odkaz na přihlášení zůstává ve stránce skrytý i po přihlášení,
@@ -1433,12 +3447,20 @@
   function loginLink() { return signedIn() ? null : $('a[data-dialog-open="login"]'); }
 
   // Televize aplikacím nedává volný přepis řeči, proto se diktuje do telefonu (viz service.js).
-  function openVoice() {
-    openPhone(' , klepněte na mikrofon na klávesnici a řekněte název filmu.', function (data) {
+  var speaking = 0;
+
+  function micButton(done) {
+    var b = el('button', { 'class': 'ptv-btn ptv-mic', 'aria-label': 'Mluvit', title: 'Mluvit', onclick: function () { openVoice(done); } });
+    b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="2" width="7" height="12" rx="3.5" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+    return b;
+  }
+
+  function openVoice(done) {
+    openPhone(' , klepněte na mikrofon na klávesnici a řekněte, co hledáte.', function (data) {
       if (!data.text) return false;
       note('hledání z telefonu přijato');
       closeMenu();
-      search(data.text);
+      done(data.text);
       return true;
     });
   }
@@ -1510,12 +3532,17 @@
     visiting = true;
     var wait = el('div', { id: 'ptv-wait', text: 'Hledám…' });
     document.body.appendChild(wait);
-    fetch(path, { credentials: 'same-origin' }).then(function (r) {
+    var query = '';
+    try { query = /^\/hledej\//.test(path) ? decodeURIComponent(path.split('/')[2] || '') : ''; } catch (e) { /* neplatná adresa */ }
+    Promise.all([noSite() ? '' : fetch(path, { credentials: 'same-origin' }).then(function (r) {
       if (!r.ok) throw new Error(r.status);
       return r.text();
-    }).then(function (html) {
+    }), query ? wsSearch(query) : null]).then(function (both) {
+      var doc = new DOMParser().parseFromString(both[0], 'text/html');
+      return (query ? rescue(query, readItems(doc).concat(both[1] || [])) : Promise.resolve()).then(function () { return doc; });
+    }).then(function (doc) {
       done();
-      show(new DOMParser().parseFromString(html, 'text/html'));
+      show(doc);
     }).catch(function (e) {
       note('CHYBA hledání: ' + e.message);
       done();
@@ -1553,24 +3580,40 @@
     logo.innerHTML = LOGO + '<span>přehraj<b>-</b>to</span>';
     var head = el('div', { id: 'ptv-head' }, [
       logo,
-      location.pathname !== '/' ? el('button', { 'class': 'ptv-btn', text: 'Domů', onclick: function () { visit('/'); } }) : null,
+      location.pathname !== '/' ? el('button', { 'class': 'ptv-btn', text: 'Domů', onclick: function () { session(FILTER_KEY, null); visit('/'); } }) : null,
       input,
+      micButton(search),
       el('button', { 'class': 'ptv-btn', text: 'Hledat', onclick: input.__submit }),
-      el('button', { 'class': 'ptv-btn', text: 'Hlasem', onclick: openVoice }),
-      loginLink() ? el('button', {
-        'class': 'ptv-btn', text: 'Přihlásit se', onclick: function () {
-          var link = loginLink();
-          if (link) link.click();
-          $all('input[name=remember_login]').forEach(function (c) { c.checked = true; });
-          setTimeout(ensureFocus, 400);
-        }
-      }) : null,
-      el('button', { 'class': 'ptv-btn', style: 'margin-right:0', text: loginLink() ? 'Celý web' : 'Můj účet', onclick: openWeb })
+      el('button', { 'class': 'ptv-btn', id: 'ptv-filterbtn', text: 'Filtr', onclick: function () { openFilter(savedFilter()); } }),
+      location.pathname === '/' && !kid() ? el('button', { 'class': 'ptv-btn', text: 'Účty', onclick: openAccounts }) : null,
+      location.pathname === '/' ? el('button', { 'class': 'ptv-btn', id: 'ptv-me', text: profiles().length > 1 ? profile().name : 'Profily', onclick: openWho }) : null,
+      location.pathname === '/' ? el('button', { 'class': 'ptv-btn', text: 'Ukončit', onclick: askExit }) : null
     ]);
+    head.lastChild.style.marginRight = '0';
+    var me = $('#ptv-me', head);
+    if (me && profiles().length > 1 && (profile().face || profile().photo)) {
+      var small = el('span', { 'class': 'ptv-mini' });
+      small.style.background = profile().color;
+      drawFace(small, profile());
+      me.insertBefore(small, me.firstChild);
+    }
     var body = el('div', { id: 'ptv-body' });
     document.body.appendChild(el('div', { id: 'ptv-app' }, [el('div', { id: 'ptv-bg', 'class': 'plain' }), head, body]));
     var list = LISTS[location.pathname];
     if (list) body.appendChild(el('div', { 'class': 'ptv-h', text: list }));
+    if (isSearch && kid()) {
+      // Dokud se neověří věk, neukáže se nic.
+      var wait = el('div', { 'class': 'ptv-hint', text: 'Hledám, co se hodí pro děti…' }), files = readItems(source), wanted = null;
+      try { wanted = JSON.parse(session(WANT_KEY)); } catch (e) { /* nic nečeká */ }
+      body.appendChild(wait);
+      setFocus(input);
+      kidCheck((wanted && wanted.t ? [wanted] : []).concat(files, wsSaved(input.value) || [], (savedRescue(input.value) || { items: [] }).items)).then(function () {
+        if (!document.contains(body)) return;
+        body.removeChild(wait);
+        buildFilm(body, input.value);
+      });
+      return;
+    }
     if (isSearch) { buildFilm(body, input.value); return; }
     if (list) { if (location.pathname === WATCHING) buildFamilies(body); else buildGrid(body); note('zobrazeno filmů: ' + $all('a.ptv-card', body).length); } else buildHome(body);
 
@@ -1579,6 +3622,7 @@
     setFocus(cards.filter(function (c) { return c.getAttribute('href') === last || hasFilm(c, last); })[0] || cards[0] || input);
     body.__firstFocus = current;
     if (!list) body.scrollTop = 0;
+    if (!list && savedFilter()) openFilter(savedFilter(), true);
     body.addEventListener('click', function (e) {
       var a = e.target.closest && e.target.closest('a.ptv-card');
       if (a && !a.hasAttribute('data-film')) { session('ptv-last', a.getAttribute('href')); showCover(); }
@@ -1588,7 +3632,10 @@
   var stepBack = null; // kam vede Zpět uvnitř stránky hledání, třeba z dílu na přehled sérií
 
   function appBack() {
+    var who = $('#ptv-who');
+    if (who) { who.__back(); return; }
     if (closeFamily()) return;
+    if (closeFilter()) return;
     if (stepBack && current && current.closest('#ptv-body')) { stepBack(); return; }
     // Ze seznamu filmů vede Zpět nejdřív rovnou k hledání, teprve z lišty dál.
     if (current && current.closest('#ptv-body')) {
@@ -1597,11 +3644,24 @@
       return;
     }
     if (location.pathname !== '/') { visit('/'); return; }
-    try {
-      window.tizen.application.getCurrentApplication().exit();
-    } catch (e) {
-      history.back();
-    }
+    askExit();
+  }
+
+  function closeApp() {
+    note('ukončení aplikace');
+    try { window.tizen.application.getCurrentApplication().exit(); } catch (e) { note('CHYBA ukončení: ' + e.message); }
+    // Když televize ukončení stránce nedovolí, poradí, jak aplikaci zavřít ovladačem.
+    setTimeout(function () {
+      openMenu([['', [['Rozumím', function () {}]]]]);
+      var menu = $('#ptv-menu');
+      menu.insertBefore(el('div', { 'class': 'ptv-say', text: 'Aplikaci zavřete podržením tlačítka Zpět na ovladači.' }), menu.firstChild);
+    }, 1500);
+  }
+
+  function askExit() {
+    openMenu([['', [['Ukončit', closeApp], ['Zůstat', function () {}]]]]);
+    var menu = $('#ptv-menu');
+    menu.insertBefore(el('div', { 'class': 'ptv-say', text: 'Opravdu chcete přehraj-to ukončit?' }), menu.firstChild);
   }
 
   /* ---------- původní web ovládaný šipkami ---------- */
@@ -1619,16 +3679,23 @@
 
   /* ---------- přehrávač ---------- */
 
-  var player = {
-    url: location.pathname, title: '', img: '', osd: null, center: null,
-    target: null, presses: 0, lastPress: 0, commitTimer: 0, hideTimer: 0,
-    startAt: null, lastSave: 0, started: false
-  };
+  var player = newPlayer(location.pathname);
+
+  // own = video, které patří aplikaci (Webshare); u filmů z webu se bere to ze stránky.
+  function newPlayer(url) {
+    return {
+      url: url, title: '', img: '', osd: null, center: null, own: null, leave: null,
+      target: null, presses: 0, lastPress: 0, commitTimer: 0, hideTimer: 0,
+      startAt: null, lastSave: 0, started: false
+    };
+  }
 
   function video() {
+    if (player.own) return player.own;
     return $('#video-wrap video.vjs-tech') || $('#video-wrap video');
   }
   function vjs() {
+    if (player.own) return null;
     try { return window.videojs.getPlayers().content_video || null; } catch (e) { return null; }
   }
   function inAd() {
@@ -1682,6 +3749,12 @@
     var name = $('#video-wrap meta[itemprop=name]'), h1 = $('h1'), thumb = $('#video-wrap meta[itemprop=thumbnailUrl]');
     player.title = (name && name.getAttribute('content')) || (h1 ? h1.textContent.trim() : document.title);
     player.img = thumb ? thumb.getAttribute('content') : '';
+    buildOsd();
+    watchVideo();
+    waitForVideo(0);
+  }
+
+  function buildOsd() {
     player.osd = el('div', { id: 'ptv-osd' }, [
       el('div', { id: 'ptv-title', text: player.title }),
       el('div', { id: 'ptv-track' }, [el('div', { id: 'ptv-buf' }), el('div', { id: 'ptv-fill' })]),
@@ -1691,9 +3764,85 @@
     player.center = el('div', { id: 'ptv-center' });
     document.body.appendChild(player.osd);
     document.body.appendChild(player.center);
+  }
 
-    watchVideo();
-    waitForVideo(0);
+  /* ---------- film z Webshare ---------- */
+
+  var watching = false;
+
+  // Film se otevře nad stránkou, po skončení se vrátí tam, odkud se pustil.
+  function playWs(file) {
+    if (mode !== 'app') return;
+    if (wsState() !== 'vip') { if (wsState()) wsChanged(); else wsLogin(); return; }
+    var back = current, box = el('div', { id: 'ptv-own' });
+    player = newPlayer(file.u);
+    player.title = file.t;
+    player.img = file.i || '';
+    player.file = file;
+    mode = 'player';
+    setFocus(null);
+    document.body.appendChild(box);
+    buildOsd();
+    player.own = box.appendChild(el('video', { style: 'position:absolute;width:100%;height:100%' }));
+    if (!watching) { watching = true; watchVideo(); }
+    var mine = player;
+    player.own.addEventListener('error', function () { if (player === mine && mine.own.error) wsFailed(mine.own.error.code > 2, 'kód ' + mine.own.error.code); });
+    player.own.addEventListener('loadedmetadata', function () { preferCzech(mine.own); });
+    player.own.addEventListener('ended', function () { if (player === mine) leavePlayer(); });
+    wsApi('file_link', { ident: file.u.slice(3), wst: load(WS_KEY)[0], download_type: 'video_stream', force_https: 1 }).then(function (doc) {
+      var link = wsText(doc, 'link');
+      if (!/^https:/.test(link)) throw new Error('bez odkazu');
+      if (player !== mine) return;
+      mine.own.src = link;
+      if (mine.started) play();
+    }).catch(function (e) { if (player === mine) wsFailed(false, e.message); });
+    player.timer = setInterval(tick, 500);
+    player.leave = function () {
+      clearInterval(player.timer);
+      clearTimeout(player.commitTimer);
+      clearTimeout(player.hideTimer);
+      clearTimeout(player.messageTimer);
+      player.own.pause();
+      player.own.removeAttribute('src');
+      player.own.load();
+      if ($('#ptv-menu')) closeMenu();
+      [box, player.osd, player.center, $('#ptv-sub')].forEach(function (n) { if (n && n.parentNode) n.parentNode.removeChild(n); });
+      player = newPlayer(location.pathname);
+      mode = 'app';
+      // Úvod se sestaví znovu, aby rozkoukaný film byl hned nahoře.
+      if (file.x) { if ($('#ptv-who')) $('#ptv-who').style.display = ''; setFocus(back); }
+      else if (location.pathname === '/') visit('/');
+      else if (back && document.contains(back)) setFocus(back); else ensureFocus();
+    };
+    note('film z Webshare');
+    message('Načítám film…', true);
+    offerResume();
+  }
+
+  // Soubor, kterému zařízení nerozumí, si aplikace zapamatuje a příště nabídne jiný.
+  function wsFailed(broken, reason) {
+    note('CHYBA filmu z Webshare: ' + reason);
+    if (broken) wsRemember(player.file, 0, true, [], 0, 0);
+    message('');
+    if ($('#ptv-menu')) closeMenu();
+    openMenu([['', [['Zpět na výběr', leavePlayer]]]]);
+    var menu = $('#ptv-menu');
+    menu.insertBefore(el('div', { 'class': 'ptv-say', text: broken ? 'Tento soubor zařízení nepřehraje. Vyberte prosím jiný.' : 'Film se z Webshare nepodařilo načíst. Zkuste to znovu nebo vyberte jiný soubor.' }), menu.firstChild);
+  }
+
+  // Když televize umí přepínat zvuk uvnitř souboru, začne česky.
+  function sounds(v) { return Array.prototype.slice.call(v.audioTracks || []); }
+  function chooseSound(v, track) { sounds(v).forEach(function (t) { t.enabled = t === track; }); }
+  function preferCzech(v) {
+    var all = sounds(v), czech = all.filter(function (t) { return wsLang(t.language || '') === 'cs'; })[0];
+    note('zvukových stop: ' + (v.audioTracks ? all.length : 'televize neuvádí'));
+    if (czech && !czech.enabled) chooseSound(v, czech);
+  }
+  function ownTracks(v) {
+    var all = sounds(v);
+    return all.length < 2 ? [] : [['Jazyk', all.slice(0, 6).map(function (t, i) {
+      return [({ cs: 'Čeština', sk: 'Slovenština', eng: 'Angličtina', en: 'Angličtina' })[wsLang(t.language || '')] || t.label || 'Zvuk ' + (i + 1), function () { chooseSound(v, t); }, t.enabled];
+    })]];
   }
 
   function waitForVideo(tries) {
@@ -1733,6 +3882,7 @@
     var result = p ? p.play() : v.play();
     if (result && result.catch) {
       result.catch(function (e) {
+        if (v !== video() || !player.center) return; // film se mezitím zavřel
         note('přehrání se nespustilo: ' + (e && e.name));
         if (!inAd() && v.paused) message('Stiskněte OK pro přehrání', true);
       });
@@ -1819,6 +3969,7 @@
   }
 
   function savePosition() {
+    if (secret()) return; // sekce 18+ nenechává stopy
     var v = video(), d = duration();
     if (!v || !d || inAd() || player.startAt !== null || v.currentTime < 5) return;
     player.lastSave = Date.now();
@@ -1827,6 +3978,11 @@
       list.unshift({ url: player.url, title: player.title, img: player.img, pos: Math.floor(v.currentTime), dur: Math.floor(d) });
     }
     store(HISTORY_KEY, list.slice(0, 30));
+    if (!player.seen) {
+      player.seen = true;
+      countPlay();
+      store(SEEN_KEY, [{ url: player.url, title: player.title, img: player.img }].concat(load(SEEN_KEY).filter(function (h) { return h.url !== player.url; })).slice(0, 60));
+    }
   }
 
   function tick() {
@@ -1886,6 +4042,7 @@
       })]);
     }
     rows.push(['Obraz', FITS.map(function (f) { return [f[1], function () { setFit(f[0]); }, fitMode() === f[0]]; })]);
+    if (player.own) rows = rows.concat(ownTracks(v));
     var tracks = Array.prototype.slice.call(v.textTracks || []).filter(function (t) {
       return t.kind === 'subtitles' || t.kind === 'captions';
     });
@@ -1903,6 +4060,7 @@
 
   function leavePlayer() {
     savePosition();
+    if (player.leave) { player.leave(); return; }
     if (document.referrer.indexOf(location.origin) === 0 && history.length > 1) { showCover(); history.back(); }
     else go('/');
   }
@@ -1961,6 +4119,8 @@
     var menu = $('#ptv-menu');
     if (mode === 'player' && !dialog && !menu) return playerKey(code);
 
+    var who = $('#ptv-who');
+    if (who && who.__digit && !menu && code >= 48 && code <= 57) { who.__digit(String(code - 48)); return true; }
     if (code >= KEY.LEFT && code <= KEY.DOWN) { move(code); return true; }
     if (code === KEY.OK) { activate(); return true; }
     if (back) {
@@ -1975,6 +4135,7 @@
 
   window.addEventListener('keydown', function (e) {
     if (!mode) return;
+    lastKey = Date.now();
     if (handle(e.keyCode)) {
       e.preventDefault();
       e.stopImmediatePropagation();
@@ -1992,18 +4153,43 @@
 
   /* ---------- start ---------- */
 
+  function route() {
+    var path = location.pathname;
+    // Dětský profil nemá přístup na původní web ani k jeho seznamům.
+    if (kid() && !$('#video-wrap') && path !== '/' && !/^\/hledej\//.test(path)) { go('/'); return; }
+    if ($('#video-wrap')) startPlayer();
+    else if (session(WEB_KEY) && !kid()) startWeb();
+    else if (location.pathname === '/' || LISTS[location.pathname]) startApp(false);
+    else if (/^\/hledej\//.test(location.pathname)) startApp(true);
+    else startWeb();
+  }
+
+  // Televize aplikaci jen uspí. Po delší pauze se proto znovu zeptá, kdo se dívá.
+  var hiddenAt = 0;
+  function wakeUp() {
+    if (document.hidden) { hiddenAt = Date.now(); lockAdult(); return; }
+    var away = hiddenAt && Date.now() - hiddenAt;
+    hiddenAt = 0;
+    if (away < 1800000 || mode !== 'app' || profiles().length < 2) return;
+    session(PROFILE_KEY, null);
+    go('/');
+  }
+
   function start() {
     document.head.appendChild(el('style', { text: CSS }));
     watchErrors();
     recheckVersion();
+    wsRefresh();
     note('verze ' + VERSION + ', stránka: ' + pageName() + ', ' + (signedIn() ? 'přihlášen' : 'nepřihlášen'));
     try {
-      if ($('#video-wrap')) startPlayer();
-      else if (session(WEB_KEY)) startWeb();
-      else if (location.pathname === '/' || LISTS[location.pathname]) startApp(false);
-      else if (/^\/hledej\//.test(location.pathname)) startApp(true);
-      else startWeb();
+      var login = mustLogin();
+      if ((login || load(PAIR_KEY)[3]) && pageName() === 'film') go('/'); // bez přístupu se film nespustí
+      else if (login) openLogin();
+      else if (!showPaused()) { if (mustChoose()) openWho(); else route(); }
     } finally { hideCover(); }
+    syncSoon(3000);
+    setInterval(function () { if (!document.hidden) sync(); }, 180000);
+    document.addEventListener('visibilitychange', wakeUp);
     window.addEventListener('popstate', function () { if (mode === 'app') { showCover(); location.reload(); } });
     window.addEventListener('pageshow', function (e) { if (e.persisted) hideCover(); });
   }

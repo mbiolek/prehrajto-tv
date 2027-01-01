@@ -36,6 +36,19 @@ přes [TizenBrew](https://github.com/reisxd/TizenBrew). S provozovatelem Přehra
 
 Aplikace používá TMDB API, ale TMDB ji neschválila ani nepodporuje.
 
+### Když celý název nic nenajde
+
+Aplikace zkusí začátek názvu, původní název, části kolem dvojtečky a hlavní slova. Snese jeden překlep i jinou koncovku.
+Na Přehraj.to pošle nejvýš dva dotazy navíc, protože web při mnoha dotazech za sebou přestane odpovídat. Když si není jistá, ukáže **nejpodobnější nálezy**.
+
+### Filtr
+
+Tlačítko **Filtr** v horní liště vybírá filmy podle žánru nebo podle herce. Herce jde najít jménem, hlasem nebo v seznamu s fotkami.
+Po výběru herce se ukážou jeho filmy s rokem, řadí se od nejnovějších nebo od nejznámějších. Seriály v něm nejsou.
+**Listovat filmy** ukazuje celou databázi jako řadu plakátů s popisem filmu, na kterém se stojí. Jde řadit a zúžit podle žánru, období a na české filmy.
+**Překvap mě** nabídne známější filmy v náhodném pořadí.
+Seznamy dodává databáze TMDB, film se pak hledá na Přehraj.to a Webshare. Dětský profil dostane jen filmy, které mu věkem patří.
+
 ## Seriály
 
 Hledání seriálu ukáže jednu stránku se sériemi a díly popořadě. Díly každé série se dohledají na webu po jejím otevření.
@@ -75,3 +88,27 @@ proto v něm nejsou názvy filmů, hledaná slova ani údaje o účtu. Drží se
 5. V TizenBrew na televizi stiskněte zelené tlačítko (správce modulů), zvolte **Přidat GitHub modul**
    a zadejte `mbiolek/prehrajto-tv@0.4.1`.
    Číslo je důležité, bez něj může televize dostat zastaralou kopii. Novější verze aplikace si pak stahuje sama.
+
+## Profily
+
+Tlačítkem **Profily** na úvodní obrazovce založíte další diváky. Každý má vlastní rozkoukané filmy, historii a hledání. Každý profil může mít obrázek a barvu, nebo vlastní fotku, kterou přidá správce v mobilu. Aplikace se pak po spuštění zeptá, kdo se dívá.
+Dětský profil (do 7, 12 nebo 15 let) ukazuje jen tituly, u kterých databáze TMDB zná věkové hodnocení. Volba **Vše kromě 18+** skryje jen filmy s hodnocením 18+, videa poznaná podle názvu a sekci 18+; tituly bez hodnocení ukáže. Soubor pojmenovaný jako jiný film ale aplikace nepozná.
+Přechod k dospělým lze chránit čtyřmístným PINem. Zapomenutý PIN jde zrušit jen vymazáním dat aplikace, tím se smažou i profily a přihlášení.
+Profily i jejich fotky se přes správu přenášejí mezi zařízeními rodiny. Historie a PIN zůstávají v zařízení.
+
+## Odkud se přehrává, 18+ a doporučení
+
+S připojeným Webshare mají nalezené filmy značku zdroje. Pod tlačítkem **Účty** jsou oba účty a **Odkud se přehrává**: podíl obou webů po měsících, seznam filmů, které na Webshare chyběly, a vypínač Přehraj.to. Kdo se díval, se nezapisuje.
+Sekce **18+** se otevírá vždy jen s PINem, v dětském profilu není. Bez hledání nabízí nejnovější a nejlépe hodnocená videa. Naposledy zhlédnuté se ukazuje jen v ní, do historie, přehledu ani záznamu se nedostane. Webshare má pro ni vlastní kategorii, na Přehraj.to se pozná jen podle slov v názvu.
+**Mohlo by se vám líbit** vychází z posledních filmů profilu a z databáze TMDB. Názvy se posílají jen kvůli hledání do TMDB a na Webshare.
+
+## Webshare
+
+Kdo má předplatné [Webshare](https://webshare.cz), může svůj účet připojit pod tlačítkem **Účty**. Aplikace pak hledá na obou webech najednou.
+Přednost má Webshare, soubor z Přehraj.to se nabídne jako záloha, nebo první, když na Webshare film chybí či tam není česky ani slovensky.
+Heslo se neukládá. Přihlašovací značka zůstává v úložišti prohlížeče televize pro web Přehraj.to, kam technicky dosáhnou i jeho skripty.
+
+## Přihlášení rodiny a správa v mobilu
+
+Nově nainstalovaná aplikace se nejdřív zeptá na jméno a heslo rodiny, které vydá správce ve své správě v mobilu. Kdo ji používal už dřív, může pokračovat bez přihlášení a rodinu přidat v Účty → Přihlášení rodiny.
+Správce vidí profily, počty přehrání, stav účtů a záznam chyb. Názvy filmů, hledaná slova, PIN ani hesla k účtům se mu neposílají. Popis je v `prehrajto-sprava/NAVOD.md`.
