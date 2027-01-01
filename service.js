@@ -88,6 +88,31 @@
     res.end(body);
   }
 
+  // Televize zavírá aplikace příkazem na vlastním portu 8001, stejně jako z ovládání v telefonu.
+  function closeApp(done) {
+    var hosts = ['127.0.0.1'].concat(addresses().map(function (a) { return a.split(':')[0]; })), finished = false, id;
+    try { id = tizen.application.getAppInfo().packageId + '.TizenBrewStandalone'; } catch (e) { id = 'PrehrajTo1.TizenBrewStandalone'; }
+    function finish(result) {
+      if (finished) return;
+      finished = true;
+      addLog('ukončení přes televizi: ' + result);
+      done(result);
+    }
+    function ask(i, before) {
+      if (i >= hosts.length) { finish(before); return; }
+      var answered = false;
+      function next(result) { if (!answered) { answered = true; if (result === 'ok') finish(result); else ask(i + 1, result); } }
+      var req = http.request({ host: hosts[i], port: 8001, method: 'DELETE', path: '/api/v2/applications/' + id }, function (res) {
+        res.resume();
+        next(res.statusCode === 200 ? 'ok' : 'odpověď ' + res.statusCode);
+      });
+      req.on('error', function (e) { next('chyba ' + e.code); });
+      req.setTimeout(3000, function () { next('bez odpovědi'); req.abort(); });
+      req.end();
+    }
+    ask(0, 'bez odpovědi');
+  }
+
   var server = http.createServer(function (req, res) {
     var origin = req.headers.origin;
 
@@ -116,6 +141,16 @@
         }
         pending = text.replace(/\s+/g, ' ').trim().slice(0, MAX_LENGTH);
         reply(res, 200, 'text/plain', 'ok');
+      });
+      return;
+    }
+
+    // Stránka webu nesmí aplikaci zavřít sama, udělá to televize na pokyn služby.
+    if (req.url === '/exit' && req.method === 'POST') {
+      if (!isLocal(req) || !fromSite(origin)) return reply(res, 403, 'text/plain', '');
+      closeApp(function (result) {
+        res.setHeader('Access-Control-Allow-Origin', origin);
+        reply(res, result === 'ok' ? 200 : 502, 'text/plain', result);
       });
       return;
     }
