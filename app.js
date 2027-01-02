@@ -90,7 +90,7 @@
   var WS_KEY = 'ptv-webshare'; // [přihlašovací značka, předplatné, kdy ověřeno]
   var WS_FOUND = 'ptv-ws-nalezeno'; // poslední nálezy z Webshare podle hledaného názvu
   var LOG_KEY = 'ptv-log';
-  var VERSION = '0.10.0'; // stejná jako v package.json
+  var VERSION = '0.11.0'; // stejná jako v package.json
   var VOICE_URL = 'http://127.0.0.1:8199/tv';
   var LOG_URL = 'http://127.0.0.1:8199/log';
   var EXIT_URL = 'http://127.0.0.1:8199/exit';
@@ -457,7 +457,7 @@
   function kid() { return profile().kid || 0; }
   function mustChoose() {
     var list = profiles(), id = session(PROFILE_KEY);
-    return list.length > 1 && !list.some(function (p) { return p.id === id; });
+    return (list.length > 1 || !!list[0].pin) && !list.some(function (p) { return p.id === id; });
   }
 
   // Osobní údaje má každý profil zvlášť.
@@ -555,7 +555,7 @@
     if (p.color) { face.style.background = p.color; face.style.color = '#111'; }
     drawFace(face, p);
     return el('button', { 'class': 'ptv-person', onclick: click }, [
-      face, el('b', { text: p.name }), el('span', { text: p.kid ? ageName(p.kid) : '' })
+      face, el('b', { text: p.name }), el('span', { text: p.kid && p.kid !== 17 ? ageName(p.kid) : '' })
     ]);
   }
 
@@ -571,6 +571,7 @@
       var mine = now && p.id === now.id;
       var b = badge(p, function () {
         if (mine) leaveWho();
+        else if (p.pin) ownPin(p, back);
         else if (p.kid) enter(p);
         else withPin(function () { enter(p); }, back);
       });
@@ -674,11 +675,12 @@
   }
 
   // home = obrazovka, ze které se sem přišlo
-  function editProfile(p, home) {
+  // kept = rozepsané údaje po návratu z nastavení PINu
+  function editProfile(p, home, kept) {
     var list = profiles(), first = p && p.id === list[0].id;
-    var draft = p ? { id: p.id, name: p.name, kid: p.kid, color: p.color, face: OLD_FACES[p.face] || p.face || '', photo: p.photo || '', m: p.m || 0 }
-      : { id: 'p' + Date.now().toString(36), name: '', kid: 0, color: COLORS.filter(function (c) { return !list.some(function (x) { return x.color === c; }); })[0] || COLORS[0] };
-    var back = home, photo = draft.photo;
+    var draft = kept || (p ? { id: p.id, name: p.name, kid: p.kid, color: p.color, face: OLD_FACES[p.face] || p.face || '', photo: p.photo || '', pin: p.pin || '', m: p.m || 0 }
+      : { id: 'p' + Date.now().toString(36), name: '', kid: 0, color: COLORS.filter(function (c) { return !list.some(function (x) { return x.color === c; }); })[0] || COLORS[0] });
+    var back = home, photo = p && p.photo || '';
     var input = el('input', { id: 'ptv-name', type: 'text', maxlength: '20', placeholder: 'Jméno nebo přezdívka', autocomplete: 'off' });
     input.value = draft.name;
     var form = el('div', { 'class': 'ptv-form' }), say = el('div', { 'class': 'ptv-hint' });
@@ -718,6 +720,10 @@
         b.style.background = c;
         return b;
       }));
+      line('PIN', draft.pin ? [
+        el('button', { 'class': 'ptv-btn', text: 'Změnit PIN', onclick: pickPin }),
+        el('button', { 'class': 'ptv-btn', text: 'Zrušit PIN', 'data-keep': 'PIN', onclick: function () { draft.pin = ''; draw('PIN'); } })
+      ] : [el('button', { 'class': 'ptv-btn', text: 'Nastavit PIN', 'data-keep': 'PIN', onclick: pickPin })]);
       line('', [
         el('button', { 'class': 'ptv-btn', text: p ? 'Uložit' : 'Vytvořit', onclick: save }),
         el('button', { 'class': 'ptv-btn', text: 'Zpět', onclick: back }),
@@ -730,13 +736,21 @@
       say.textContent = draft.kid === 17 ? 'Dítě najde i horory a drsné filmy. Skryté zůstanou filmy s hodnocením 18+, videa poznaná podle názvu a sekce 18+.' : draft.kid ? 'Dítě uvidí jen filmy a seriály, u kterých aplikace zná věkové hodnocení. Ostatní zůstanou skryté.' : photo ? '' : 'Vlastní fotku přidá správce v mobilu.';
       if (keep) setFocus($('[data-keep="' + keep + '"]', view));
     }
+    function pickPin() {
+      draft.name = input.value;
+      function again() {
+        editProfile(p, home, draft);
+        setFocus($('#ptv-who [data-keep="PIN"]'));
+      }
+      choosePin('PIN profilu', function (salt, hash) { draft.pin = salt + ':' + hash; again(); }, again);
+    }
     function save() {
       draft.name = input.value.replace(/\s+/g, ' ').trim();
       if (!draft.name) { say.textContent = 'Napište prosím jméno.'; setFocus(input); return; }
       draft.m = Math.max(Date.now(), draft.m + 1 || 0);
       store(PROFILES_KEY, p ? list.map(function (x) { return x.id === p.id ? draft : x; }) : list.concat(draft));
       // Hned po založení zůstává vybraný ten, kdo profil založil.
-      if (!p && list.length === 1) session(PROFILE_KEY, list[0].id);
+      if (list.length === 1 && !session(PROFILE_KEY)) session(PROFILE_KEY, list[0].id);
       note(p ? 'profil upraven' : 'profil založen');
       syncSoon();
       if (draft.kid && !hasPin()) offerPin(home); else home();
@@ -774,8 +788,17 @@
 
   function withPin(done, back) {
     if (!hasPin()) { done(); return; }
-    askPin('Zadejte rodičovský PIN', '', function (pin, retry) {
-      var saved = load(PIN_KEY), wrong = load(PIN_WRONG);
+    checkPin('Zadejte rodičovský PIN', '', load(PIN_KEY), done, back);
+  }
+
+  // Vlastní PIN profilu platí místo rodičovského. Nastavit a zrušit ho jde i ve správě v mobilu.
+  function ownPin(p, back) {
+    checkPin('PIN profilu ' + p.name, paired() ? 'Zapomenutý PIN změní správce v mobilu.' : '', p.pin.split(':'), function () { enter(p); }, back);
+  }
+
+  function checkPin(title, hint, saved, done, back) {
+    askPin(title, hint, function (pin, retry) {
+      var wrong = load(PIN_WRONG);
       var wait = Math.ceil(((wrong[1] || 0) - Date.now()) / 1000);
       if (wait > 0) { retry('Moc pokusů. Zkuste to znovu za ' + Math.min(wait, 60) + ' s.'); return; }
       pinHash(saved[0], pin).then(function (hash) {
@@ -787,20 +810,25 @@
     }, back);
   }
 
+  // Nechá PIN zadat dvakrát a vrátí jen jeho otisk.
+  function choosePin(title, done, back) {
+    askPin(title, 'Čtyři číslice. Nepoužívejte PIN ke kartě.', function (pin) {
+      askPin('Zadejte PIN ještě jednou', '', function (again) {
+        if (again !== pin) { choosePin(title, done, back); $('#ptv-who .ptv-hint').textContent = 'PINy se lišily, zvolte ho prosím znovu.'; return; }
+        var salt = Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
+        pinHash(salt, pin).then(function (hash) { done(salt, hash); });
+      }, back);
+    }, back);
+  }
+
   // after = kam po nastavení i po návratu, jinak do nastavení
   function newPin(after) {
     after = typeof after === 'function' ? after : openSettings;
-    askPin('Zvolte rodičovský PIN', 'Čtyři číslice. Nepoužívejte PIN ke kartě.', function (pin) {
-      askPin('Zadejte PIN ještě jednou', '', function (again) {
-        if (again !== pin) { newPin(after); $('#ptv-who .ptv-hint').textContent = 'PINy se lišily, zvolte ho prosím znovu.'; return; }
-        var salt = Math.random().toString(36).slice(2) + Date.now().toString(36);
-        pinHash(salt, pin).then(function (hash) {
-          store(PIN_KEY, [salt, hash]);
-          store(PIN_WRONG, []);
-          note('rodičovský PIN nastaven');
-          after();
-        });
-      }, after);
+    choosePin('Zvolte rodičovský PIN', function (salt, hash) {
+      store(PIN_KEY, [salt, hash]);
+      store(PIN_WRONG, []);
+      note('rodičovský PIN nastaven');
+      after();
     }, after);
   }
 
@@ -3514,7 +3542,7 @@
       // Profil, který zrovna běží, správce smazal.
       session(PROFILE_KEY, null);
       if (mode === 'app' && !load(PAIR_KEY)[3]) { var app = $('#ptv-app'); if (app) app.parentNode.removeChild(app); if (mustChoose()) openWho(); else { closeWho(); route(); } }
-    } else if (!chosen && list.length > 1 && $('#ptv-app')) session(PROFILE_KEY, me);
+    } else if (!chosen && (list.length > 1 || list[0].pin) && $('#ptv-app')) session(PROFILE_KEY, me);
     if (wasOff !== noSite()) { [SERIES_KEY, GROUP_KEY, WANT_KEY].forEach(function (k) { session(k, null); }); store(TIPS_KEY, []); }
     if (before !== JSON.stringify(profiles())) note('profily převzaty ze správy');
     fetchPhotos();
