@@ -66,6 +66,7 @@
   var REMOVED_KEY = 'ptv-smazane'; // smazané profily, o kterých správa ještě neví: [id, kdy]
   var PHOTOS_KEY = 'ptv-fotky'; // fotky profilů ze správy: [označení, obrázek]
   var FAMILY_KEY = 'ptv-rodina'; // rodina, které patří uložené profily
+  var BOSS_KEY = 'ptv-spravce'; // [profil správce rodiny, co smí měnit]
   var MUST_KEY = 'ptv-prihlaseni'; // 1 = bez přihlášení rodiny se aplikace neotevře
   var BOX_KEY = 'ptv-klic'; // [veřejný, soukromý] klíč pro zprávy z mobilu
   var WRONG_KEY = 'ptv-ucty-chyba'; // účty z mobilu, které se nepodařilo připojit
@@ -92,7 +93,7 @@
   var WS_KEY = 'ptv-webshare'; // [přihlašovací značka, předplatné, kdy ověřeno]
   var WS_FOUND = 'ptv-ws-nalezeno'; // poslední nálezy z Webshare podle hledaného názvu
   var LOG_KEY = 'ptv-log';
-  var VERSION = '0.13.0'; // stejná jako v package.json
+  var VERSION = '0.14.0'; // stejná jako v package.json
   var VOICE_URL = 'http://127.0.0.1:8199/tv';
   var LOG_URL = 'http://127.0.0.1:8199/log';
   var EXIT_URL = 'http://127.0.0.1:8199/exit';
@@ -459,8 +460,19 @@
   function kid() { return profile().kid || 0; }
   // Kdo smí skrývat falešné soubory, určuje správce v mobilu. Bez jeho volby dospělí ano, děti ne.
   function mayFake() { var p = profile(); return p.fejk === 0 || p.fejk === 1 ? p.fejk === 1 : !p.kid; }
-  // Kdo smí na televizi připojit a odpojit účty s filmy nebo otevřít jejich web. Bez povolení správce nikdo, děti nikdy.
-  function mayAccounts() { var p = profile(); return !p.kid && p.ucty === 1; }
+  // Nastavení patří správci rodiny. Co v něm smí měnit, zaškrtává správce v mobilu a hlídá i server. Bez rodiny spravuje zařízení dospělý.
+  function bossId() { return load(BOSS_KEY)[0] || 'p1'; }
+  function isBoss() { return !kid() && (!paired() || bossId() === profile().id); }
+  function may(what) { return isBoss() && (paired() ? (load(BOSS_KEY)[1] || []).indexOf(what) >= 0 : what !== 'webshare' && what !== 'prehrajto'); }
+  function enterSettings() {
+    if (!paired()) { withPin(openSettings, openMe); return; }
+    var pin = profile().pin;
+    if (pin) { checkPin('PIN správce rodiny', 'Zapomenutý PIN změní správce v mobilu.', pin.split(':'), openSettings, openMe); return; }
+    whoScreen('Nastavení je zamčené', [
+      el('div', { 'class': 'ptv-hint', text: 'Otevře se, až správce v mobilu nastaví PIN správce rodiny.' }),
+      el('div', { 'class': 'ptv-tools' }, [el('button', { 'class': 'ptv-btn', text: 'Zpět', onclick: openMe })])
+    ], openMe);
+  }
   function mustChoose() {
     var list = profiles(), id = session(PROFILE_KEY);
     return (list.length > 1 || !!list[0].pin) && !list.some(function (p) { return p.id === id; });
@@ -610,7 +622,7 @@
   function openWho() {
     var now = mustChoose() ? null : profile(), list = people(now, openWho);
     // Nová rodina si tu založí první další profil, později se přidávají v Nastavení.
-    if (list.length < 2) list.push(badge({ name: 'Přidat' }, function () { withPin(function () { editProfile(null, openWho); }, openWho); }));
+    if (list.length < 2 && !paired()) list.push(badge({ name: 'Přidat' }, function () { withPin(function () { editProfile(null, openWho); }, openWho); }));
     whoScreen('Kdo se dívá?', [el('div', { 'class': 'ptv-people' }, list)], leaveWho);
     if (now) setFocus($('.ptv-now') || list[0]);
   }
@@ -626,12 +638,12 @@
         linkBox('webshare', 'Webshare', ws === 'vip' ? 'yes' : 'no', ws === 'vip' ? 'Připojeno' : ws ? 'Bez předplatného' : 'Nepřipojeno'),
         linkBox('prehrajto', 'Přehraj.to', site, { yes: 'Připojeno', no: 'Nepřipojeno', off: 'Vypnuto v nastavení' }[site])
       ]),
-      me.kid || ready && paired() ? null : el('div', { 'class': 'ptv-hint', text: mayAccounts() ? 'Účty připojíte v Nastavení, nebo je připojí správce v mobilu.' : paired() ? 'Účty připojí správce v mobilu.' : 'Toto zařízení ještě není přihlášené do rodiny. Po přihlášení půjdou účty připojit z mobilu.' }),
+      me.kid || ready && paired() ? null : el('div', { 'class': 'ptv-hint', text: may('webshare') || may('prehrajto') ? 'Účty připojíte v Nastavení, nebo je připojí správce v mobilu.' : paired() ? 'Účty připojí správce v mobilu.' : 'Toto zařízení ještě není přihlášené do rodiny. Po přihlášení půjdou účty připojit z mobilu.' }),
       el('div', { 'class': 'ptv-tools' }, [
         me.kid || paired() ? null : button('Přihlásit rodinu', function () { withPin(function () { openLogin(openMe); }, openMe); }),
         button('Zobrazení: ' + viewName(), function () { pickView(openMe); }),
         me.kid || ws !== 'vip' ? null : button('18+', openAdult),
-        me.kid ? null : button('Nastavení', function () { withPin(openSettings, openMe); }),
+        isBoss() ? button('Nastavení', enterSettings) : null,
         list.length > 1 ? button('Odhlásit', signOut) : null,
         button('Zpět', leaveWho)
       ])
@@ -662,26 +674,29 @@
     return box;
   }
 
-  // Jen pro rodiče. PIN se zadává při vstupu, uvnitř už ne.
+  // Jen pro správce rodiny. PIN se zadává při vstupu, uvnitř už ne.
   function openSettings() {
     function button(text, click) { return el('button', { 'class': 'ptv-btn', text: text, onclick: click }); }
-    var list = profiles().map(function (p) { return badge(p, function () { editProfile(p, openSettings); }); });
-    list.push(badge({ name: 'Přidat' }, function () { editProfile(null, openSettings); }));
+    // Svoje jméno a obrázek si správce rodiny změní vždy, ostatní profily jen s povolením.
+    var list = profiles().filter(function (p) { return p.id === profile().id || may('profily') || may('piny') || may('vek') && p.id !== 'p1'; })
+      .map(function (p) { return badge(p, function () { editProfile(p, openSettings); }); });
+    if (may('profily')) list.push(badge({ name: 'Přidat' }, function () { editProfile(null, openSettings); }));
     whoScreen('Nastavení', [
       el('div', { 'class': 'ptv-hint', text: 'Vyberte profil, který chcete upravit.' }),
       el('div', { 'class': 'ptv-people' }, list),
       el('div', { 'class': 'ptv-tools' }, [
-        button(hasPin() ? 'Změnit nebo zrušit PIN' : 'Nastavit rodičovský PIN', pinSettings),
-        button('Skryté soubory (' + hiddenFakes().length + ')', openFakes),
+        may('piny') ? button(hasPin() ? 'Rodičovský PIN' : 'Nastavit rodičovský PIN', pinSettings) : null,
+        may('fejky') ? button('Skryté soubory (' + hiddenFakes().length + ')', openFakes) : null,
         wsState() === 'vip' ? button('Odkud se přehrává', openStats) : null
       ]),
       el('div', { 'class': 'ptv-tools', style: 'margin-top:0' }, [
         button(paired() ? 'Rodina: ' + load(PAIR_KEY)[1] : 'Přihlásit rodinu', openManager),
-        mayAccounts() ? null : button('Zpět', openMe)
+        may('webshare') || may('prehrajto') ? null : button('Zpět', openMe)
       ]),
-      !mayAccounts() ? null : el('div', { 'class': 'ptv-tools', style: 'margin-top:0' }, [
-        wsState() ? button('Odpojit Webshare', askWsLogout) : button('Připojit Webshare', function () { openAccount('webshare'); }),
-        noSite() ? null : signedIn() ? button('Můj účet na Přehraj.to', openWeb) : button('Připojit Přehraj.to', function () { openAccount('prehrajto'); }),
+      !may('webshare') && !may('prehrajto') ? null : el('div', { 'class': 'ptv-tools', style: 'margin-top:0' }, [
+        !may('webshare') ? null : wsState() ? button('Odpojit Webshare', askWsLogout) : button('Připojit Webshare', function () { openAccount('webshare'); }),
+        !may('prehrajto') || noSite() || !signedIn() ? null : button('Odpojit Přehraj.to', askSiteLogout),
+        !may('prehrajto') || noSite() ? null : signedIn() ? button('Můj účet na Přehraj.to', openWeb) : button('Připojit Přehraj.to', function () { openAccount('prehrajto'); }),
         button('Zpět', openMe)
       ])
     ], openMe).__accounts = 'n';
@@ -691,6 +706,15 @@
     openMenu([['', [['Nechat připojený', function () {}], ['Odpojit', wsLogout]]]]);
     var menu = $('#ptv-menu');
     menu.insertBefore(el('div', { 'class': 'ptv-say', text: 'Odpojit Webshare na tomto zařízení? Filmy z něj se přestanou nabízet, dokud ho znovu nepřipojíte.' }), menu.firstChild);
+  }
+
+  function askSiteLogout() {
+    openMenu([['', [['Nechat připojený', function () {}], ['Odpojit', function () {
+      siteLogout().then(function () { note('Přehraj.to: odpojeno'); showCover(); location.reload(); })
+        .catch(function (e) { note('CHYBA odpojení Přehraj.to: ' + e.message); });
+    }]]]]);
+    var menu = $('#ptv-menu');
+    menu.insertBefore(el('div', { 'class': 'ptv-say', text: 'Odpojit Přehraj.to na tomto zařízení? Filmy z něj nepůjdou přehrát, dokud ho znovu nepřipojíte.' }), menu.firstChild);
   }
 
   // Údaje jdou rovnou na Webshare nebo Přehraj.to, správa je nevidí a do záznamu se nepíšou.
@@ -745,17 +769,21 @@
 
   // home = obrazovka, ze které se sem přišlo
   // kept = rozepsané údaje po návratu z nastavení PINu
-  function editProfile(p, home, kept) {
+  // welcome = první profil nové rodiny hned po přihlášení
+  function editProfile(p, home, kept, welcome) {
     var list = profiles(), first = p && p.id === list[0].id;
-    var draft = kept || (p ? { id: p.id, name: p.name, kid: p.kid, color: p.color, face: OLD_FACES[p.face] || p.face || '', photo: p.photo || '', pin: p.pin || '', fejk: p.fejk, ucty: p.ucty, m: p.m || 0 }
+    var draft = kept || (p ? { id: p.id, name: p.name, kid: p.kid, color: p.color, face: OLD_FACES[p.face] || p.face || '', photo: p.photo || '', pin: p.pin || '', fejk: p.fejk, m: p.m || 0 }
       : { id: 'p' + Date.now().toString(36), name: '', kid: 0, color: COLORS.filter(function (c) { return !list.some(function (x) { return x.color === c; }); })[0] || COLORS[0] });
+    // Svůj vzhled změní správce rodiny vždy, u ostatních podle toho, co má povolené.
+    var self = !!p && p.id === profile().id, look = self || may('profily') || !!welcome, boss = paired() && !!p && p.id === bossId();
+    if (!p && !kept && !may('vek')) draft.kid = AGES[0];
     var back = home, photo = p && p.photo || '';
     var input = el('input', { id: 'ptv-name', type: 'text', maxlength: '20', placeholder: 'Jméno nebo přezdívka', autocomplete: 'off' });
     input.value = draft.name;
     var form = el('div', { 'class': 'ptv-form' }), say = el('div', { 'class': 'ptv-hint' });
-    var view = whoScreen(p ? 'Upravit profil' : 'Nový profil', [form, say], back);
+    var view = whoScreen(welcome ? 'Kdo bude správcem rodiny?' : !p ? 'Nový profil' : look ? 'Upravit profil' : 'Profil ' + p.name, [form, say], back);
     draw();
-    setFocus(input);
+    setFocus(look ? input : $('.ptv-on', form) || $('button', form));
 
     function line(label, nodes) { form.appendChild(el('div', { 'class': 'ptv-row' }, [el('span', { text: label })].concat(nodes))); }
     function choice(text, on, set) {
@@ -764,14 +792,14 @@
     }
     function draw(keep) {
       form.textContent = '';
-      line('Jméno', [input]);
+      if (look) line('Jméno', [input]);
       // První profil zůstává dospělý, jinak by neměl kdo profily spravovat.
-      if (!first) line('Pro koho', [
+      if (!first && !boss && may('vek')) line('Pro koho', [
         choice('Dospělý', !draft.kid, function () { draft.kid = 0; }),
         choice('Dítě', !!draft.kid, function () { draft.kid = draft.kid || AGES[0]; })
       ]);
-      if (draft.kid) line('Filmy', AGES.map(function (a) { return choice(a === 17 ? 'Vše kromě 18+' : ageName(a), draft.kid === a, function () { draft.kid = a; }); }));
-      line('Obrázek', (photo ? ['*'] : []).concat('', Object.keys(FACES)).map(function (id) {
+      if (draft.kid && may('vek')) line('Filmy', AGES.map(function (a) { return choice(a === 17 ? 'Vše kromě 18+' : ageName(a), draft.kid === a, function () { draft.kid = a; }); }));
+      if (look) line('Obrázek', (photo ? ['*'] : []).concat('', Object.keys(FACES)).map(function (id) {
         var mine = id === '*', name = mine ? 'Fotka' : id ? FACES[id][0] : 'Písmeno';
         var b = choice(name, mine ? !!draft.photo : !draft.photo && draft.face === id, function () { draft.photo = mine ? photo : ''; if (!mine) draft.face = id; });
         b.className += ' ptv-color ptv-pick';
@@ -781,7 +809,7 @@
         drawFace(b, mine ? { photo: photo } : { face: id });
         return b;
       }));
-      line('Barva', COLORS.map(function (c, i) {
+      if (look) line('Barva', COLORS.map(function (c, i) {
         var b = choice('Barva ' + (i + 1), draft.color === c, function () { draft.color = c; });
         b.className += ' ptv-color';
         b.textContent = draft.color === c ? '✓' : '';
@@ -789,20 +817,20 @@
         b.style.background = c;
         return b;
       }));
-      line('PIN', draft.pin ? [
-        el('button', { 'class': 'ptv-btn', text: 'Změnit PIN', onclick: pickPin }),
-        el('button', { 'class': 'ptv-btn', text: 'Zrušit PIN', 'data-keep': 'PIN', onclick: function () { draft.pin = ''; draw('PIN'); } })
-      ] : [el('button', { 'class': 'ptv-btn', text: 'Nastavit PIN', 'data-keep': 'PIN', onclick: pickPin })]);
+      if (may('piny') && !welcome) line('PIN', draft.pin ? [
+        el('button', { 'class': 'ptv-btn', text: 'Změnit PIN', 'data-keep': boss ? 'PIN' : 'PIN2', onclick: pickPin }),
+        boss ? null : el('button', { 'class': 'ptv-btn', text: 'Zrušit PIN', 'data-keep': 'PIN', onclick: function () { draft.pin = ''; draw('PIN'); } })
+      ].filter(Boolean) : [el('button', { 'class': 'ptv-btn', text: 'Nastavit PIN', 'data-keep': 'PIN', onclick: pickPin })]);
       line('', [
         el('button', { 'class': 'ptv-btn', text: p ? 'Uložit' : 'Vytvořit', onclick: save }),
-        el('button', { 'class': 'ptv-btn', text: 'Zpět', onclick: back }),
-        p && !first ? el('button', { 'class': 'ptv-btn', text: 'Smazat profil', onclick: remove }) : null
+        welcome ? null : el('button', { 'class': 'ptv-btn', text: 'Zpět', onclick: back }),
+        p && !first && !boss && may('profily') ? el('button', { 'class': 'ptv-btn', text: 'Smazat profil', onclick: remove }) : null
       ].filter(Boolean));
       // Šipka dolů vede na vybranou hodnotu dalšího řádku, nakonec na uložení.
       $all('.ptv-row', form).forEach(function (row, i, rows) {
         if (rows[i + 1]) $all('input,button', row).forEach(function (n) { n.__down = $('.ptv-on', rows[i + 1]) || $('button', rows[i + 1]); });
       });
-      say.textContent = draft.kid === 17 ? 'Dítě najde i horory a drsné filmy. Skryté zůstanou filmy s hodnocením 18+, videa poznaná podle názvu a sekce 18+.' : draft.kid ? 'Dítě uvidí jen filmy a seriály, u kterých aplikace zná věkové hodnocení. Ostatní zůstanou skryté.' : photo ? '' : 'Vlastní fotku přidá správce v mobilu.';
+      say.textContent = welcome ? 'Napište jméno a vyberte obrázek. PIN a další profily přidá správce v mobilu.' : !p && !may('vek') ? 'Nový profil bude dětský, do 7 let. Věk změní správce v mobilu.' : !look && !may('vek') ? '' : draft.kid === 17 ? 'Dítě najde i horory a drsné filmy. Skryté zůstanou filmy s hodnocením 18+, videa poznaná podle názvu a sekce 18+.' : draft.kid ? 'Dítě uvidí jen filmy a seriály, u kterých aplikace zná věkové hodnocení. Ostatní zůstanou skryté.' : photo ? '' : 'Vlastní fotku přidá správce v mobilu.';
       if (keep) setFocus($('[data-keep="' + keep + '"]', view));
     }
     function pickPin() {
@@ -822,7 +850,7 @@
       if (list.length === 1 && !session(PROFILE_KEY)) session(PROFILE_KEY, list[0].id);
       note(p ? 'profil upraven' : 'profil založen');
       syncSoon();
-      if (draft.kid && !hasPin()) offerPin(home); else home();
+      if (draft.kid && !hasPin() && may('piny') && !boss) offerPin(home); else home();
     }
     function remove() {
       openMenu([['', [['Nechat', function () {}], ['Smazat', function () {
@@ -1142,7 +1170,7 @@
       })]
     ] : [['', [['Zavřít', function () {}]]]]);
     var menu = $('#ptv-menu');
-    if (!both) menu.insertBefore(el('div', { 'class': 'ptv-say', text: vip ? 'Přehraj.to je vypnuté. Zapne ho rodič v Nastavení pod Odkud se přehrává.' : 'Webshare není připojený, hledá se jen na Přehraj.to.' }), menu.firstChild);
+    if (!both) menu.insertBefore(el('div', { 'class': 'ptv-say', text: vip ? 'Přehraj.to je vypnuté. Zapne ho správce.' : 'Webshare není připojený, hledá se jen na Přehraj.to.' }), menu.firstChild);
     else setFocus($('.ptv-on', menu));
   }
 
@@ -1211,7 +1239,7 @@
       el('div', { 'class': 'ptv-hint', text: verdict }),
       list.length ? el('div', { 'class': 'ptv-stats' }, [chart, missing]) : null,
       el('div', { 'class': 'ptv-tools' }, [
-        el('button', { 'class': 'ptv-btn', text: load(OFF_KEY)[0] ? 'Zapnout Přehraj.to' : 'Vypnout Přehraj.to', onclick: switchSite }),
+        paired() && !may('prehrajto') ? null : el('button', { 'class': 'ptv-btn', text: load(OFF_KEY)[0] ? 'Zapnout Přehraj.to' : 'Vypnout Přehraj.to', onclick: switchSite }),
         el('button', { 'class': 'ptv-btn', text: 'Zpět', onclick: openSettings }),
         list.length ? el('button', { 'class': 'ptv-btn', text: 'Vymazat přehled', onclick: function () { store(STATS_KEY, []); openStats(); } }) : null
       ])
@@ -3577,6 +3605,7 @@
       if (load(PAIR_KEY)[0] !== token) return false;
       store(PAIR_KEY, [token, answer.rodina, Date.now(), answer.pozastaveno ? 1 : 0]);
       mergeFakes(answer.fejky);
+      if (answer.spravce) store(BOSS_KEY, [answer.spravce.id, answer.spravce.smi]);
       takeOver(answer, sent, gone, off);
       openMail(answer.zpravy);
       return true;
@@ -3617,6 +3646,7 @@
     if (wasOff !== noSite()) { [SERIES_KEY, GROUP_KEY, WANT_KEY].forEach(function (k) { session(k, null); }); store(TIPS_KEY, []); }
     if (before !== JSON.stringify(profiles())) note('profily převzaty ze správy');
     fetchPhotos();
+    if ($('#ptv-who') && $('#ptv-who').__accounts === 'n' && !isBoss()) openMe();
     if ((limit !== kid() || wasOff !== noSite()) && mode === 'app' && $('#ptv-app') && !$('#ptv-who') && !$('#ptv-menu')) visit('/');
     showPaused();
   }
@@ -3715,8 +3745,9 @@
           if (load(PAIR_KEY)[3]) return;
           loginDone(answer.rodina, function () {
             closeWho();
-            // Poprvé si rodina rovnou založí profily.
-            if (must && (mustChoose() || profiles().length < 2)) { session(PROFILE_KEY, null); openWho(); }
+            // Nová rodina si poprvé pojmenuje svého správce, další profily přidá správce v mobilu.
+            if (must && mustChoose()) { session(PROFILE_KEY, null); openWho(); }
+            else if (profiles().length < 2 && profiles()[0].name === 'Já') editProfile(profiles()[0], function () { closeWho(); if ($('#ptv-app')) visit('/'); else route(); }, null, true);
             else if ($('#ptv-app')) openMe(); else route();
           });
         });
@@ -3739,7 +3770,7 @@
   // Jiná rodina nesmí vidět historii té předchozí.
   function forgetFamily() {
     profiles().forEach(function (p) { PERSONAL.forEach(function (k) { try { localStorage.removeItem(own(k, p.id)); } catch (e) { /* nedostupné úložiště */ } }); });
-    [PROFILES_KEY, PHOTOS_KEY, REMOVED_KEY, STATS_KEY, FAKE_KEY, PIN_KEY, OFF_KEY, OFF_TIME].forEach(function (k) { store(k, []); });
+    [PROFILES_KEY, PHOTOS_KEY, REMOVED_KEY, STATS_KEY, FAKE_KEY, PIN_KEY, OFF_KEY, OFF_TIME, BOSS_KEY].forEach(function (k) { store(k, []); });
     session(PROFILE_KEY, null);
   }
 
@@ -3783,7 +3814,7 @@
     (list || []).forEach(function (text) {
       unseal(text).then(function (m) {
         if (m.k === 'webshare') wsRemote(m.u, m.h);
-        else if (m.k === 'prehrajto') siteRemote(m.u, m.h);
+        else if (m.k === 'prehrajto') siteRemote(m.u, m.h, m.v === 1);
       }).catch(function (e) { note('CHYBA zprávy ze správy: ' + (e.name || e.message)); });
     });
   }
@@ -3794,9 +3825,25 @@
   }
 
   // Odešle obyčejný přihlašovací formulář webu, stejně jako když ho divák vyplní sám.
-  function siteRemote(who, password) {
-    var form = $('form[action*="login-loginForm"]');
-    if (signedIn()) { accountResult('prehrajto', true); return; }
+  function siteLogout() {
+    return fetch('/odhlasit-se', { credentials: 'same-origin' }).then(function () { return fetch('/', { credentials: 'same-origin' }); }).then(function (r) {
+      if (!r.ok) throw new Error(r.status);
+      return r.text();
+    }).then(function (html) {
+      var doc = new DOMParser().parseFromString(html, 'text/html');
+      if (doc.querySelector('a[href="/profil"]')) throw new Error('web účet neodhlásil');
+      return doc;
+    });
+  }
+  // swap = vyměnit účet, který už je přihlášený
+  function siteRemote(who, password, swap, page) {
+    var form = $('form[action*="login-loginForm"]', page || document);
+    if (!page && signedIn()) {
+      if (!swap) { accountResult('prehrajto', true); return; }
+      siteLogout().then(function (doc) { note('Přehraj.to: dosavadní účet odhlášen'); siteRemote(who, password, true, doc); })
+        .catch(function (e) { note('CHYBA výměny účtu Přehraj.to: ' + e.message); accountResult('prehrajto', false); });
+      return;
+    }
     if (!form) { accountResult('prehrajto', false); return; }
     var data = new FormData(form);
     data.set('email', who);
@@ -3809,7 +3856,7 @@
     }).then(function (r) { return r.text(); }).then(function (html) {
       var ok = !!new DOMParser().parseFromString(html, 'text/html').querySelector('a[href="/profil"]');
       accountResult('prehrajto', ok);
-      if (ok) reloadWhenIdle();
+      if (ok || page) reloadWhenIdle();
     }).catch(function (e) { note('CHYBA přihlášení k Přehraj.to: ' + e.message); accountResult('prehrajto', false); });
   }
   // Přihlášení se projeví po novém načtení. Film ani rozepsaný text to nepřeruší.
